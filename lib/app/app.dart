@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants/app_constants.dart';
 import '../features/auth/providers/auth_provider.dart';
-import '../features/onboarding/widgets/onboarding_bootstrap.dart';
+import '../features/onboarding/widgets/tutorial_overlay.dart';
 import '../shared/widgets/theme_switch_overlay.dart';
 import 'router.dart';
 import 'session_lifecycle.dart';
@@ -57,9 +57,15 @@ class ProfyApp extends ConsumerWidget {
             themeMode: themeMode,
             themeAnimationDuration: Duration.zero,
             routerConfig: router,
+            builder: (context, child) => Stack(
+              fit: StackFit.expand,
+              children: [
+                child ?? const SizedBox.shrink(),
+                const TutorialOverlay(),
+              ],
+            ),
           ),
           const ThemeSwitchOverlay(),
-          const OnboardingBootstrap(),
         ],
       ),
     );

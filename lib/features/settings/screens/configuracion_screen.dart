@@ -11,7 +11,7 @@ import '../../../shared/widgets/app_confirm_dialog.dart';
 import '../../../shared/widgets/app_loading_panel.dart';
 import '../../../shared/widgets/app_toast.dart';
 import '../../auth/providers/auth_provider.dart';
-import '../../onboarding/widgets/onboarding_bootstrap.dart';
+import '../../onboarding/providers/tutorial_controller.dart';
 import '../../proformas/providers/proforma_providers.dart';
 import '../providers/settings_providers.dart';
 import '../providers/theme_sync.dart';
@@ -349,8 +349,8 @@ class _ConfiguracionScreenState extends ConsumerState<ConfiguracionScreen> {
                               title: 'Ver tutorial',
                               subtitle: 'Te guía paso a paso para crear tu primera proforma',
                               onTap: () => ref
-                                  .read(onboardingRestartRequestProvider.notifier)
-                                  .bump(),
+                                  .read(tutorialProvider.notifier)
+                                  .restart(),
                             ),
                           ],
                         ),

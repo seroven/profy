@@ -10,8 +10,9 @@ import '../../../app/theme/app_motion.dart';
 import '../../../shared/widgets/acrylic_surface.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_confirm_dialog.dart';
-import '../../onboarding/tour_actions.dart';
-import '../../onboarding/widgets/tour_showcase.dart';
+import '../../onboarding/models/tutorial_step.dart';
+import '../../onboarding/onboarding_keys.dart';
+import '../../onboarding/providers/tutorial_controller.dart';
 import '../../settings/models/measure_unit.dart';
 import '../../settings/models/payment_method_type.dart';
 import '../../../core/database/app_database.dart';
@@ -93,8 +94,8 @@ class ProformaTableBuilder extends StatelessWidget {
     required this.onChanged,
     this.readOnly = false,
     this.textImageFolder = 'proforma_text',
-    this.addBlockShowcaseKey,
-    this.addInTableShowcaseKey,
+    this.addBlockKey,
+    this.firstTablePlusKey,
   });
 
   final ProformaDocument document;
@@ -106,10 +107,15 @@ class ProformaTableBuilder extends StatelessWidget {
   final String textImageFolder;
 
   /// Targets opcionales del tutorial guiado.
-  final GlobalKey? addBlockShowcaseKey;
-  final GlobalKey? addInTableShowcaseKey;
+  final GlobalKey? addBlockKey;
+  final GlobalKey? firstTablePlusKey;
 
   List<ProformaBlock> get _blocks => List<ProformaBlock>.from(document.blocks);
+
+  /// Solo la primera tabla recibe la key del tutorial (una GlobalKey no puede
+  /// estar en dos widgets a la vez).
+  String? get _firstTableId =>
+      document.blocks.whereType<ProformaTableBlock>().firstOrNull?.id;
 
   void _emit(List<ProformaBlock> blocks) {
     onChanged(document.copyWith(blocks: blocks));
@@ -141,10 +147,11 @@ class ProformaTableBuilder extends StatelessWidget {
     final hasProfile = _blocks.any((b) => b is ProformaProfileBlock);
     final hasPayments = _blocks.any((b) => b is ProformaPaymentMethodsBlock);
     return [
-      const _AddAction(
+      _AddAction(
         id: 'table',
         label: 'Tabla',
         icon: Icons.table_chart_outlined,
+        tutorialKey: OnboardingKeys.blockTable,
       ),
       const _AddAction(
         id: 'text',
@@ -231,7 +238,6 @@ class ProformaTableBuilder extends StatelessWidget {
                     child: _blockEditor(
                       blocks[index],
                       reorderHandle: const SizedBox.shrink(),
-                      showcaseAddInTable: index == 0,
                     ),
                   ),
               ],
@@ -279,29 +285,17 @@ class ProformaTableBuilder extends StatelessWidget {
                   child: _blockEditor(
                     block,
                     reorderHandle: reorderHandle,
-                    showcaseAddInTable: index == 0,
                   ),
                 );
               },
             ),
           if (!readOnly) ...[
             const SizedBox(height: 14),
-            _maybeShowcase(
-              key: addBlockShowcaseKey,
-              title: 'Armar el contenido',
-              description:
-                  'Toca Agregar bloque y elige Tabla (u otra opción). '
-                  'Así armas el contenido de tu documento.',
-              awaitAction: true,
-              child: AppButton(
-                label: blocks.isEmpty ? 'Agregar bloque' : 'Agregar otro bloque',
-                icon: Icons.add_rounded,
-                onPressed: () => _openDocumentMenu(
-                  context,
-                  actions,
-                  advanceTourKey: addBlockShowcaseKey,
-                ),
-              ),
+            AppButton(
+              key: addBlockKey,
+              label: blocks.isEmpty ? 'Agregar bloque' : 'Agregar otro bloque',
+              icon: Icons.add_rounded,
+              onPressed: () => _openDocumentMenu(context, actions),
             ),
           ],
         ],
@@ -309,27 +303,9 @@ class ProformaTableBuilder extends StatelessWidget {
     );
   }
 
-  Widget _maybeShowcase({
-    required GlobalKey? key,
-    required String title,
-    required String description,
-    required Widget child,
-    bool awaitAction = false,
-  }) {
-    if (key == null) return child;
-    return TourShowcase(
-      showcaseKey: key,
-      title: title,
-      description: description,
-      awaitAction: awaitAction,
-      child: child,
-    );
-  }
-
   Widget _blockEditor(
     ProformaBlock block, {
     required Widget reorderHandle,
-    bool showcaseAddInTable = false,
   }) {
     return switch (block) {
       final ProformaTableBlock table => _TableBlock(
@@ -338,8 +314,7 @@ class ProformaTableBuilder extends StatelessWidget {
           reorderHandle: reorderHandle,
           onChanged: _replaceBlock,
           onRemove: () => _removeBlock(table.id),
-          addInTableShowcaseKey:
-              showcaseAddInTable ? addInTableShowcaseKey : null,
+          plusKey: block.id == _firstTableId ? firstTablePlusKey : null,
         ),
       final ProformaTextBlock text => _TextBlockEditor(
           block: text,
@@ -361,9 +336,9 @@ class ProformaTableBuilder extends StatelessWidget {
 
   Future<void> _openDocumentMenu(
     BuildContext context,
-    List<_AddAction> actions, {
-    GlobalKey? advanceTourKey,
-  }) async {
+    List<_AddAction> actions,
+  ) async {
+    TutorialEvents.notify(context, TutorialEvent.blockMenuOpened);
     final selected = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -374,6 +349,7 @@ class ProformaTableBuilder extends StatelessWidget {
             children: [
               for (final action in actions)
                 ListTile(
+                  key: action.tutorialKey,
                   leading: Icon(action.icon),
                   title: Text(action.label),
                   onTap: () => Navigator.of(sheetContext).pop(action.id),
@@ -385,8 +361,8 @@ class ProformaTableBuilder extends StatelessWidget {
     );
     if (selected != null) {
       _onDocumentAction(selected);
-      if (advanceTourKey != null) {
-        TourActions.advanceIfShowing(advanceTourKey);
+      if (selected == 'table' && context.mounted) {
+        TutorialEvents.notify(context, TutorialEvent.tableAdded);
       }
     }
   }
@@ -1036,7 +1012,7 @@ class _TableBlock extends StatelessWidget {
     required this.onChanged,
     required this.onRemove,
     required this.reorderHandle,
-    this.addInTableShowcaseKey,
+    this.plusKey,
   });
 
   final ProformaTableBlock table;
@@ -1044,7 +1020,7 @@ class _TableBlock extends StatelessWidget {
   final ValueChanged<ProformaBlock> onChanged;
   final VoidCallback onRemove;
   final Widget reorderHandle;
-  final GlobalKey? addInTableShowcaseKey;
+  final GlobalKey? plusKey;
 
   void _updateSection(ProformaSection section) {
     onChanged(
@@ -1108,10 +1084,11 @@ class _TableBlock extends StatelessWidget {
 
   List<_AddAction> _actions() {
     final actions = <_AddAction>[
-      const _AddAction(
+      _AddAction(
         id: 'section',
         label: 'Sección',
         icon: Icons.view_agenda_outlined,
+        tutorialKey: OnboardingKeys.tableSection,
       ),
     ];
 
@@ -1149,24 +1126,9 @@ class _TableBlock extends StatelessWidget {
       case 'discount':
         await _addDiscount(context);
     }
-    final tourKey = addInTableShowcaseKey;
-    if (tourKey != null) {
-      TourActions.advanceIfShowing(tourKey);
+    if (id == 'section' && context.mounted) {
+      TutorialEvents.notify(context, TutorialEvent.sectionAdded);
     }
-  }
-
-  Widget _wrapAddInTableShowcase({required Widget child}) {
-    final key = addInTableShowcaseKey;
-    if (key == null) return child;
-    return TourShowcase(
-      showcaseKey: key,
-      title: 'Llenar la tabla',
-      description:
-          'Toca el + y elige una opción (por ejemplo una sección). '
-          'Así vas armando lo que cobrarás.',
-      awaitAction: true,
-      child: child,
-    );
   }
 
   @override
@@ -1188,12 +1150,13 @@ class _TableBlock extends StatelessWidget {
             expanded: expanded,
             onToggle: toggle,
             trailing: [
-              _wrapAddInTableShowcase(
-                child: _AddMenuButton(
-                  tooltip: 'Agregar en tabla',
-                  items: actions,
-                  onSelected: (id) => _onAction(context, id),
-                ),
+              _AddMenuButton(
+                key: plusKey,
+                tooltip: 'Agregar en tabla',
+                items: actions,
+                onSelected: (id) => _onAction(context, id),
+                onOpened: () =>
+                    TutorialEvents.notify(context, TutorialEvent.tableMenuOpened),
               ),
               reorderHandle,
               _DocDeleteButton(
@@ -2151,26 +2114,34 @@ class _AddAction {
     required this.id,
     required this.label,
     required this.icon,
+    this.tutorialKey,
   });
 
   final String id;
   final String label;
   final IconData icon;
+
+  /// Key del tutorial para resaltar esta opción dentro del menú.
+  final GlobalKey? tutorialKey;
 }
 
 class _AddMenuButton extends StatelessWidget {
   const _AddMenuButton({
+    super.key,
     required this.items,
     required this.onSelected,
     required this.tooltip,
+    this.onOpened,
   });
 
   final List<_AddAction> items;
   final ValueChanged<String> onSelected;
   final String tooltip;
+  final VoidCallback? onOpened;
 
   Future<void> _open(BuildContext context) async {
     if (items.isEmpty) return;
+    onOpened?.call();
     final selected = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -2181,6 +2152,7 @@ class _AddMenuButton extends StatelessWidget {
             children: [
               for (final action in items)
                 ListTile(
+                  key: action.tutorialKey,
                   leading: Icon(action.icon),
                   title: Text(action.label),
                   onTap: () => Navigator.of(sheetContext).pop(action.id),

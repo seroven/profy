@@ -8,11 +8,9 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_loading_panel.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/app_toast.dart';
+import '../../onboarding/models/tutorial_step.dart';
 import '../../onboarding/onboarding_keys.dart';
-import '../../onboarding/providers/onboarding_provider.dart';
-import '../../onboarding/tour_actions.dart';
-import '../../onboarding/widgets/onboarding_bootstrap.dart';
-import '../../onboarding/widgets/tour_showcase.dart';
+import '../../onboarding/providers/tutorial_controller.dart';
 import '../providers/settings_providers.dart';
 import '../widgets/settings_subpage_scaffold.dart';
 
@@ -33,12 +31,28 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   final _rucController = TextEditingController();
   final _emailController = TextEditingController();
 
+  final _scroll = ScrollController();
+
   bool _loaded = false;
   bool _saving = false;
   String? _photoPath;
 
+  /// El botón Guardar queda al final de la lista; el tutorial lo necesita
+  /// construido y a la vista.
+  void _scrollToEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      _scroll.animateTo(
+        _scroll.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
   @override
   void dispose() {
+    _scroll.dispose();
     _firstNameController.dispose();
     _lastNameController.dispose();
     _phoneController.dispose();
@@ -82,10 +96,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         folder: 'avatars',
         fileName: 'user_$userId',
       );
-      await ref.read(userDetailServiceProvider).updatePhotoPath(
-            userId: userId,
-            photoPath: path,
-          );
+      await ref
+          .read(userDetailServiceProvider)
+          .updatePhotoPath(userId: userId, photoPath: path);
       await storage.deleteIfExists(previous == path ? null : previous);
       ref.invalidate(userDetailProvider);
       setState(() => _photoPath = path);
@@ -105,7 +118,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
     setState(() => _saving = true);
     try {
-      await ref.read(userDetailServiceProvider).updatePersonalData(
+      await ref
+          .read(userDetailServiceProvider)
+          .updatePersonalData(
             userId: userId,
             firstName: _firstNameController.text,
             lastName: _lastNameController.text,
@@ -117,13 +132,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       ref.invalidate(userDetailProvider);
       if (!mounted) return;
       AppToast.success(context, 'Datos guardados');
-      final onboarding = ref.read(onboardingProvider);
-      if (onboarding.isAwaitingProfileSave) {
-        // Cierra el tip si seguía visible y sigue el tour en Proformas.
-        TourActions.dismissQuietly(ref);
-        ref.read(onboardingProvider.notifier).beginAwaitingProfileSave();
-        ref.read(onboardingProfileSavedTickProvider.notifier).bump();
-      }
+      ref.read(tutorialProvider.notifier).notify(TutorialEvent.profileSaved);
     } catch (_) {
       if (mounted) {
         AppToast.error(context, 'No se pudieron guardar los datos');
@@ -137,6 +146,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Widget build(BuildContext context) {
     final detailAsync = ref.watch(userDetailProvider);
     ref.listen(userDetailProvider, (previous, next) => _hydrate());
+    ref.listen(tutorialProvider.select((s) => s.step), (_, step) {
+      if (step == TutorialStep.profileSave) _scrollToEnd();
+    });
     _hydrate();
 
     final showLoader = detailAsync.isLoading || !_loaded;
@@ -151,6 +163,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               ),
             )
           : ListView(
+              controller: _scroll,
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
               children: [
                 Center(
@@ -158,10 +171,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     children: [
                       CircleAvatar(
                         radius: 46,
-                        backgroundColor: Theme.of(context)
-                            .colorScheme
-                            .primary
-                            .withValues(alpha: 0.25),
+                        backgroundColor: Theme.of(
+                          context,
+                        ).colorScheme.primary.withValues(alpha: 0.25),
                         backgroundImage: _photoPath != null
                             ? FileImage(File(_photoPath!))
                             : null,
@@ -178,77 +190,62 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                TourShowcase(
-                  showcaseKey: OnboardingKeys.profileForm,
-                  title: 'Tus datos',
-                  description:
-                      'Escribe tu nombre, teléfono y lo demás. '
-                      'Así saldrán en tus documentos. Tómate tu tiempo.',
-                  nextLabel: 'Continuar',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppTextField(
-                        controller: _firstNameController,
-                        label: 'Nombres',
-                        textInputAction: TextInputAction.next,
-                        enabled: !_saving,
-                      ),
-                      const SizedBox(height: 14),
-                      AppTextField(
-                        controller: _lastNameController,
-                        label: 'Apellidos',
-                        textInputAction: TextInputAction.next,
-                        enabled: !_saving,
-                      ),
-                      const SizedBox(height: 14),
-                      AppTextField(
-                        controller: _phoneController,
-                        label: 'Teléfono',
-                        keyboardType: TextInputType.phone,
-                        textInputAction: TextInputAction.next,
-                        enabled: !_saving,
-                      ),
-                      const SizedBox(height: 14),
-                      AppTextField(
-                        controller: _dniController,
-                        label: 'DNI',
-                        keyboardType: TextInputType.number,
-                        textInputAction: TextInputAction.next,
-                        enabled: !_saving,
-                      ),
-                      const SizedBox(height: 14),
-                      AppTextField(
-                        controller: _rucController,
-                        label: 'RUC',
-                        keyboardType: TextInputType.number,
-                        textInputAction: TextInputAction.next,
-                        enabled: !_saving,
-                      ),
-                      const SizedBox(height: 14),
-                      AppTextField(
-                        controller: _emailController,
-                        label: 'Email',
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.done,
-                        enabled: !_saving,
-                      ),
-                    ],
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppTextField(
+                      controller: _firstNameController,
+                      label: 'Nombres',
+                      textInputAction: TextInputAction.next,
+                      enabled: !_saving,
+                    ),
+                    const SizedBox(height: 14),
+                    AppTextField(
+                      controller: _lastNameController,
+                      label: 'Apellidos',
+                      textInputAction: TextInputAction.next,
+                      enabled: !_saving,
+                    ),
+                    const SizedBox(height: 14),
+                    AppTextField(
+                      controller: _phoneController,
+                      label: 'Teléfono',
+                      keyboardType: TextInputType.phone,
+                      textInputAction: TextInputAction.next,
+                      enabled: !_saving,
+                    ),
+                    const SizedBox(height: 14),
+                    AppTextField(
+                      controller: _dniController,
+                      label: 'DNI',
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.next,
+                      enabled: !_saving,
+                    ),
+                    const SizedBox(height: 14),
+                    AppTextField(
+                      controller: _rucController,
+                      label: 'RUC',
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.next,
+                      enabled: !_saving,
+                    ),
+                    const SizedBox(height: 14),
+                    AppTextField(
+                      controller: _emailController,
+                      label: 'Email',
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.done,
+                      enabled: !_saving,
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 24),
-                TourShowcase(
-                  showcaseKey: OnboardingKeys.profileSave,
-                  title: 'Cuando termines',
-                  description:
-                      'Llena los campos que puedas y toca Guardar. '
-                      'Eso te lleva al siguiente paso.',
-                  awaitAction: true,
-                  child: AppButton(
-                    label: 'Guardar',
-                    isLoading: _saving,
-                    onPressed: _saving ? null : _save,
-                  ),
+                AppButton(
+                  key: OnboardingKeys.profileSave,
+                  label: 'Guardar',
+                  isLoading: _saving,
+                  onPressed: _saving ? null : _save,
                 ),
               ],
             ),

@@ -8,12 +8,9 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_confirm_dialog.dart';
 import '../../../shared/widgets/app_loading_panel.dart';
 import '../../../shared/widgets/app_toast.dart';
-import '../../onboarding/models/onboarding_phase.dart';
+import '../../onboarding/models/tutorial_step.dart';
 import '../../onboarding/onboarding_keys.dart';
-import '../../onboarding/providers/onboarding_provider.dart';
-import '../../onboarding/tour_actions.dart';
-import '../../onboarding/widgets/onboarding_bootstrap.dart';
-import '../../onboarding/widgets/tour_showcase.dart';
+import '../../onboarding/providers/tutorial_controller.dart';
 import '../../settings/providers/settings_providers.dart';
 import '../../templates/providers/template_providers.dart';
 import '../../templates/widgets/template_picker_sheet.dart';
@@ -36,33 +33,17 @@ class _ProformaScreenState extends ConsumerState<ProformaScreen> {
   bool _creating = false;
   bool _deleting = false;
 
-  Future<void> _create({bool fromTour = false}) async {
+  Future<void> _create() async {
     if (_creating || _deleting) return;
     final userId = ref.read(currentUserIdProvider);
     if (userId == null) return;
 
-    final onboarding = ref.read(onboardingProvider);
-    final guiding = fromTour || onboarding.isGuidingCreate;
-    if (guiding && onboarding.phase == OnboardingPhase.list) {
-      ref.read(onboardingProvider.notifier).beginTemplatePicker();
-    }
-
-    final pick = await showTemplatePickerSheet(
-      context,
-      forTour: guiding,
-    );
-    if (!mounted) return;
-    if (pick == null) {
-      if (guiding) {
-        await ref.read(onboardingProvider.notifier).completeTour();
-      }
-      return;
-    }
+    ref.read(tutorialProvider.notifier).notify(TutorialEvent.newProformaTapped);
+    final pick = await showTemplatePickerSheet(context);
+    if (pick == null || !mounted) return;
+    ref.read(tutorialProvider.notifier).notify(TutorialEvent.templatePicked);
 
     setState(() => _creating = true);
-    if (guiding) {
-      ref.read(onboardingProvider.notifier).beginCreating();
-    }
     try {
       final currency = ref.read(proformaDefaultCurrencyProvider);
       final document = switch (pick) {
@@ -78,16 +59,8 @@ class _ProformaScreenState extends ConsumerState<ProformaScreen> {
           );
       ref.invalidate(proformasListProvider);
       if (!mounted) return;
-      if (guiding) {
-        ref.read(onboardingProvider.notifier).beginWaitingEditor();
-        context.go('${ProformaScreen.routePath}/${created.id}');
-      } else {
-        context.push('${ProformaScreen.routePath}/${created.id}');
-      }
+      context.push('${ProformaScreen.routePath}/${created.id}');
     } catch (_) {
-      if (guiding) {
-        await ref.read(onboardingProvider.notifier).completeTour();
-      }
       if (mounted) {
         AppToast.error(context, 'No se pudo crear la proforma');
       }
@@ -126,15 +99,6 @@ class _ProformaScreenState extends ConsumerState<ProformaScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(onboardingOpenTemplatePickerTickProvider, (previous, next) {
-      if (next > (previous ?? 0)) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          _create(fromTour: true);
-        });
-      }
-    });
-
     final listAsync = ref.watch(proformasListProvider);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -204,36 +168,12 @@ class _ProformaScreenState extends ConsumerState<ProformaScreen> {
                     return ListView(
                       padding: const EdgeInsets.fromLTRB(20, 18, 20, 120),
                       children: [
-                        TourShowcase(
-                          showcaseKey: OnboardingKeys.newProforma,
-                          title: 'Crear una proforma',
-                          description:
-                              'Toca Nueva proforma para empezar un documento. '
-                              'Te mostramos las opciones enseguida.',
-                          awaitAction: true,
-                          child: AppButton(
-                            label: 'Nueva proforma',
-                            icon: Icons.add_rounded,
-                            isLoading: _creating,
-                            onPressed: _creating
-                                ? null
-                                : () {
-                                    final phase =
-                                        ref.read(onboardingProvider).phase;
-                                    if (phase == OnboardingPhase.list) {
-                                      // Avanza el paso → abre el selector.
-                                      TourActions.advanceIfShowing(
-                                        OnboardingKeys.newProforma,
-                                      );
-                                      return;
-                                    }
-                                    _create(
-                                      fromTour: ref
-                                          .read(onboardingProvider)
-                                          .isGuidingCreate,
-                                    );
-                                  },
-                          ),
+                        AppButton(
+                          key: OnboardingKeys.newProforma,
+                          label: 'Nueva proforma',
+                          icon: Icons.add_rounded,
+                          isLoading: _creating,
+                          onPressed: _creating ? null : _create,
                         ),
                         const SizedBox(height: 16),
                         if (items.isEmpty)

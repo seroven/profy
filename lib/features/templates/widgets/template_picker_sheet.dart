@@ -5,9 +5,6 @@ import '../../../core/database/app_database.dart';
 import '../../../shared/widgets/acrylic_surface.dart';
 import '../../../shared/widgets/app_loading_panel.dart';
 import '../../onboarding/onboarding_keys.dart';
-import '../../onboarding/tour_actions.dart';
-import '../../onboarding/widgets/onboarding_bootstrap.dart';
-import '../../onboarding/widgets/tour_showcase.dart';
 import '../providers/template_providers.dart';
 
 sealed class TemplatePickResult {
@@ -24,85 +21,24 @@ class TemplatePickSelected extends TemplatePickResult {
 }
 
 /// `null` = cancelado; [TemplatePickBlank] / [TemplatePickSelected] = confirmado.
-Future<TemplatePickResult?> showTemplatePickerSheet(
-  BuildContext context, {
-  bool forTour = false,
-}) {
+Future<TemplatePickResult?> showTemplatePickerSheet(BuildContext context) {
   return showDialog<TemplatePickResult>(
     context: context,
     useRootNavigator: true,
-    barrierDismissible: !forTour,
-    builder: (context) => _TemplatePickerDialog(forTour: forTour),
+    barrierDismissible: true,
+    builder: (context) => const _TemplatePickerDialog(),
   );
 }
 
-class _TemplatePickerDialog extends ConsumerStatefulWidget {
-  const _TemplatePickerDialog({this.forTour = false});
-
-  final bool forTour;
+class _TemplatePickerDialog extends ConsumerWidget {
+  const _TemplatePickerDialog();
 
   @override
-  ConsumerState<_TemplatePickerDialog> createState() =>
-      _TemplatePickerDialogState();
-}
-
-class _TemplatePickerDialogState extends ConsumerState<_TemplatePickerDialog> {
-  @override
-  void initState() {
-    super.initState();
-    if (widget.forTour) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        ref.read(onboardingTemplatePickerReadyTickProvider.notifier).bump();
-      });
-    }
-  }
-
-  void _popBlank() {
-    if (!mounted) return;
-    if (widget.forTour) {
-      // Completar el paso del tour; onFinish confirma En blanco.
-      if (TourActions.advanceIfShowing(OnboardingKeys.templateBlank)) {
-        return;
-      }
-      TourActions.dismissQuietly(ref);
-    }
-    Navigator.of(context).pop(const TemplatePickBlank());
-  }
-
-  void _popSelected(Template template) {
-    if (!mounted) return;
-    if (widget.forTour) {
-      TourActions.dismissQuietly(ref);
-    }
-    Navigator.of(context).pop(TemplatePickSelected(template));
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final templatesAsync = ref.watch(templatesListProvider);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.62;
-
-    if (widget.forTour) {
-      ref.listen(onboardingSelectTourBlankTickProvider, (previous, next) {
-        if (next > (previous ?? 0)) {
-          _popBlank();
-        }
-      });
-    }
-
-    final blankTile = ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(
-        Icons.note_add_outlined,
-        color: colorScheme.primary,
-      ),
-      title: const Text('En blanco'),
-      subtitle: const Text('Documento vacío'),
-      onTap: _popBlank,
-    );
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -132,18 +68,19 @@ class _TemplatePickerDialogState extends ConsumerState<_TemplatePickerDialog> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                if (widget.forTour)
-                  TourShowcase(
-                    showcaseKey: OnboardingKeys.templateBlank,
-                    title: '¿Cómo quieres empezar?',
-                    description:
-                        'Toca En blanco para empezar vacío, o elige una '
-                        'plantilla de la lista si ya tienes una.',
-                    awaitAction: true,
-                    child: blankTile,
-                  )
-                else
-                  blankTile,
+                ListTile(
+                  key: OnboardingKeys.templateBlank,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    Icons.note_add_outlined,
+                    color: colorScheme.primary,
+                  ),
+                  title: const Text('En blanco'),
+                  subtitle: const Text('Documento vacío'),
+                  onTap: () => Navigator.of(context).pop(
+                    const TemplatePickBlank(),
+                  ),
+                ),
                 Divider(
                   height: 20,
                   color: colorScheme.outline.withValues(alpha: 0.25),
@@ -187,7 +124,9 @@ class _TemplatePickerDialogState extends ConsumerState<_TemplatePickerDialog> {
                               color: colorScheme.primary,
                             ),
                             title: Text(name),
-                            onTap: () => _popSelected(template),
+                            onTap: () => Navigator.of(context).pop(
+                              TemplatePickSelected(template),
+                            ),
                           );
                         },
                       );
@@ -198,9 +137,7 @@ class _TemplatePickerDialogState extends ConsumerState<_TemplatePickerDialog> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
-                    onPressed: widget.forTour
-                        ? null
-                        : () => Navigator.of(context).pop(),
+                    onPressed: () => Navigator.of(context).pop(),
                     child: const Text('Cancelar'),
                   ),
                 ),

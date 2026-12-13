@@ -12,12 +12,9 @@ import '../../../shared/widgets/app_confirm_dialog.dart';
 import '../../../shared/widgets/app_loading_panel.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/app_toast.dart';
-import '../../onboarding/models/onboarding_phase.dart';
+import '../../onboarding/models/tutorial_step.dart';
 import '../../onboarding/onboarding_keys.dart';
-import '../../onboarding/providers/onboarding_provider.dart';
-import '../../onboarding/tour_actions.dart';
-import '../../onboarding/widgets/onboarding_bootstrap.dart';
-import '../../onboarding/widgets/tour_showcase.dart';
+import '../../onboarding/providers/tutorial_controller.dart';
 import '../../settings/models/app_currency.dart';
 import '../../settings/models/measure_unit.dart';
 import '../../settings/providers/settings_providers.dart';
@@ -43,17 +40,29 @@ class ProformaEditorScreen extends ConsumerStatefulWidget {
 class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
   static const _debounce = Duration(milliseconds: 450);
   static const _documentMountDelay = Duration(seconds: 2);
-  static const _documentMountDelayTour = Duration(milliseconds: 120);
 
-  bool _editorReadyNotified = false;
-  bool _seededTourTable = false;
-  bool _headerTourAdvanced = false;
+  final _scroll = ScrollController();
 
   void _onHeaderFieldChanged() {
     _scheduleSave();
-    if (_headerTourAdvanced) return;
-    if (TourActions.advanceIfShowing(OnboardingKeys.editorHeader)) {
-      _headerTourAdvanced = true;
+    ref
+        .read(tutorialProvider.notifier)
+        .setReady(_clientController.text.trim().isNotEmpty);
+  }
+
+  /// "Guardar y terminar" queda al final de la lista; el tutorial lo necesita
+  /// construido y a la vista.
+  void _scrollToEnd() {
+    // El final se calcula con extents estimados: se repite hasta que asienta.
+    for (final delay in const [0, 450]) {
+      Future<void>.delayed(Duration(milliseconds: delay), () {
+        if (!mounted || !_scroll.hasClients) return;
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOutCubic,
+        );
+      });
     }
   }
 
@@ -86,6 +95,7 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
     if (_dirty) {
       unawaited(_persist(immediate: true));
     }
+    _scroll.dispose();
     _clientController.dispose();
     _projectController.dispose();
     _phoneController.dispose();
@@ -112,50 +122,12 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
     // Espera a que el screen (cabecera) pinte, luego loader fijo y montaje.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final tourDelay =
-          ref.read(onboardingProvider).skipDocumentDelay;
       _documentMountTimer?.cancel();
-      _documentMountTimer = Timer(
-        tourDelay ? _documentMountDelayTour : _documentMountDelay,
-        () {
-          if (!mounted) return;
-          setState(() => _documentUiReady = true);
-          _notifyEditorReadyIfNeeded();
-        },
-      );
+      _documentMountTimer = Timer(_documentMountDelay, () {
+        if (!mounted) return;
+        setState(() => _documentUiReady = true);
+      });
     });
-  }
-
-  void _notifyEditorReadyIfNeeded() {
-    if (!_documentUiReady || _editorReadyNotified) return;
-    final phase = ref.read(onboardingProvider).phase;
-    if (phase != OnboardingPhase.waitingEditor &&
-        phase != OnboardingPhase.editorIntro &&
-        phase != OnboardingPhase.creating) {
-      return;
-    }
-    _editorReadyNotified = true;
-    ref.read(onboardingEditorReadyTickProvider.notifier).bump();
-  }
-
-  void _seedTourTableIfNeeded() {
-    final onboarding = ref.read(onboardingProvider);
-    if (!onboarding.seedTable || _seededTourTable) return;
-    if (_status != ProformaStatus.finished) {
-      final hasTable =
-          _document.blocks.any((block) => block is ProformaTableBlock);
-      if (!hasTable) {
-        final table = ProformaTableBlock.create();
-        setState(() {
-          _document = _document.copyWith(
-            blocks: [..._document.blocks, table],
-          );
-        });
-        _scheduleSave();
-      }
-    }
-    _seededTourTable = true;
-    ref.read(onboardingProvider.notifier).clearSeedTable();
   }
 
   void _scheduleSave() {
@@ -331,18 +303,9 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
       }
     });
 
-    ref.listen(onboardingProvider, (previous, next) {
-      if (next.seedTable && !(previous?.seedTable ?? false)) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _seedTourTableIfNeeded();
-        });
-      }
-      if (next.phase == OnboardingPhase.waitingEditor && _documentUiReady) {
-        _notifyEditorReadyIfNeeded();
-      }
+    ref.listen(tutorialProvider.select((s) => s.step), (_, step) {
+      if (step == TutorialStep.finish) _scrollToEnd();
     });
-
-    final tourActive = ref.watch(onboardingProvider).skipDocumentDelay;
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
@@ -429,6 +392,7 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
                 ),
                 const SizedBox(height: 18),
                 AppTextField(
+                  key: OnboardingKeys.clientField,
                   controller: _clientController,
                   label: 'Cliente',
                   textInputAction: TextInputAction.next,
@@ -493,21 +457,11 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
           );
 
           return ListView(
+            controller: _scroll,
             // Base + inset del sistema (nav bar / gestos): varía por dispositivo.
             padding: EdgeInsets.fromLTRB(20, 12, 20, 24 + bottomInset),
             children: [
-              if (tourActive)
-                TourShowcase(
-                  showcaseKey: OnboardingKeys.editorHeader,
-                  title: 'Datos del cliente',
-                  description:
-                      'Escribe el nombre del cliente o del trabajo. '
-                      'Se guarda solo. Cuando escribas, pasamos al siguiente paso.',
-                  awaitAction: true,
-                  child: headerCard,
-                )
-              else
-                headerCard,
+              headerCard,
               const SizedBox(height: 22),
               if (_documentUiReady)
                 ProformaTableBuilder(
@@ -515,10 +469,8 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
                   defaultUnit: defaultUnit,
                   readOnly: _status == ProformaStatus.finished,
                   onChanged: _onDocumentChanged,
-                  addBlockShowcaseKey:
-                      tourActive ? OnboardingKeys.addBlock : null,
-                  addInTableShowcaseKey:
-                      tourActive ? OnboardingKeys.addInTable : null,
+                  addBlockKey: OnboardingKeys.addBlock,
+                  firstTablePlusKey: OnboardingKeys.tablePlus,
                 )
               else
                 const AppLoadingPanel(message: 'Cargando documento…'),
@@ -530,28 +482,13 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
                   label: const Text('Guardar'),
                 ),
                 const SizedBox(height: 10),
-                if (tourActive)
-                  TourShowcase(
-                    showcaseKey: OnboardingKeys.editorDone,
-                    title: 'Ya casi',
-                    description:
-                        'Cuando tu proforma esté lista, toca Guardar y terminar. '
-                        'Después podrás verla en PDF. Toca Listo para cerrar la guía.',
-                    nextLabel: 'Listo',
-                    child: AppButton(
-                      label: 'Guardar y terminar',
-                      icon: Icons.check_circle_outline_rounded,
-                      isLoading: _actionBusy,
-                      onPressed: _actionBusy ? null : _finishProforma,
-                    ),
-                  )
-                else
-                  AppButton(
-                    label: 'Guardar y terminar',
-                    icon: Icons.check_circle_outline_rounded,
-                    isLoading: _actionBusy,
-                    onPressed: _actionBusy ? null : _finishProforma,
-                  ),
+                AppButton(
+                  key: OnboardingKeys.editorDone,
+                  label: 'Guardar y terminar',
+                  icon: Icons.check_circle_outline_rounded,
+                  isLoading: _actionBusy,
+                  onPressed: _actionBusy ? null : _finishProforma,
+                ),
               ] else ...[
                 Text(
                   'Esta proforma está terminada. Exporta el PDF o reabre como borrador para editar.',
