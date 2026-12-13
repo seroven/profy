@@ -38,6 +38,7 @@ class _TutorialOverlayState extends ConsumerState<TutorialOverlay>
   Duration? _missingSince;
   bool _giveUp = false;
   bool _scrolled = false;
+  double _lastInset = 0;
   bool _confirmExit = false;
   double _pulse = 0;
 
@@ -105,6 +106,12 @@ class _TutorialOverlayState extends ConsumerState<TutorialOverlay>
         _giveUp = false;
         _found = true;
         _hole = _hole == null ? rect : _approach(_hole!, rect);
+        final inset = MediaQuery.of(context).viewInsets.bottom;
+        if (inset != _lastInset) {
+          // El teclado cambio el espacio util: revisa de nuevo el scroll.
+          _lastInset = inset;
+          _scrolled = false;
+        }
         if (!_scrolled) {
           _scrolled = true;
           _ensureVisible(key, rect);
@@ -132,12 +139,15 @@ class _TutorialOverlayState extends ConsumerState<TutorialOverlay>
     final media = MediaQuery.of(context);
     final top = media.padding.top + 8;
     final bottom = media.size.height - media.viewInsets.bottom - 8;
-    if (rect.top >= top && rect.bottom <= bottom) return;
+    final keyboard = media.viewInsets.bottom > 0;
+    // Con teclado se deja sitio debajo del objetivo para la tarjeta compacta.
+    final needed = keyboard ? rect.bottom + 200 : rect.bottom;
+    if (rect.top >= top && needed <= bottom) return;
     final target = key.currentContext;
     if (target == null) return;
     Scrollable.ensureVisible(
       target,
-      alignment: 0.3,
+      alignment: keyboard ? 0.0 : 0.3,
       duration: const Duration(milliseconds: 350),
       curve: Curves.easeOutCubic,
     );
@@ -167,10 +177,20 @@ class _TutorialOverlayState extends ConsumerState<TutorialOverlay>
     final paintedHole = hole?.inflate(_holePadding);
     final cardBelow = hole == null ? true : hole.center.dy < (top + bottom) / 2;
 
+    // Tarjeta compacta si hay teclado o si no cabe completa ni arriba ni abajo
+    // del objetivo (pantallas pequenas): asi nunca tapa lo que hay que tocar.
+    const fullCardHeight = 340.0;
+    final noRoom =
+        step.layout == TutorialLayout.spotlight &&
+        hole != null &&
+        math.max(hole.top - top, bottom - hole.bottom) < fullCardHeight;
+    final compact = media.viewInsets.bottom > 0 || noRoom;
+
     final card = _TutorialCard(
       step: step,
       ready: state.ready,
-      compact: media.viewInsets.bottom > 0,
+      compact: compact,
+      tight: media.viewInsets.bottom > 0 && (bottom - top) < 420,
       confirmExit: _confirmExit,
       pulse: _pulse,
       arrow: step.layout == TutorialLayout.spotlight && hole != null
@@ -435,6 +455,7 @@ class _TutorialCard extends StatelessWidget {
     required this.step,
     required this.ready,
     required this.compact,
+    required this.tight,
     required this.confirmExit,
     required this.pulse,
     required this.arrow,
@@ -448,6 +469,7 @@ class _TutorialCard extends StatelessWidget {
   final TutorialStep step;
   final bool ready;
   final bool compact;
+  final bool tight;
   final bool confirmExit;
   final double pulse;
   final _ArrowSpec? arrow;
@@ -578,8 +600,7 @@ class _TutorialCard extends StatelessWidget {
             ),
           ),
         ],
-        SizedBox(height: compact ? 8 : 14),
-        text,
+        if (!tight) ...[SizedBox(height: compact ? 8 : 14), text],
         SizedBox(height: compact ? 10 : 16),
         if (step.primaryLabel != null)
           ..._buttons(context)
