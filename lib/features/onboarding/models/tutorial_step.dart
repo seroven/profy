@@ -13,6 +13,8 @@ enum TutorialEvent {
   tableAdded,
   itemSheetOpened,
   itemSheetClosed,
+  renameOpened,
+  renameClosed,
 }
 
 /// Cómo se presenta un paso.
@@ -111,6 +113,22 @@ enum TutorialStep {
     advanceOn: TutorialEvent.tableAdded,
     fallback: 'addBlock',
   ),
+  renameTable(
+    layout: TutorialLayout.spotlight,
+    icon: Icons.edit_outlined,
+    title: 'Ponle nombre a la tabla',
+    body:
+        'Toca el lápiz para cambiar el nombre. Las secciones también '
+        'tienen su lápiz.',
+    advanceOn: TutorialEvent.renameOpened,
+  ),
+  renameFill(
+    layout: TutorialLayout.spotlight,
+    icon: Icons.drive_file_rename_outline_rounded,
+    title: 'Escribe el nombre',
+    body: 'Escribe un nombre y toca Guardar.',
+    advanceOn: TutorialEvent.renameClosed,
+  ),
   addItem(
     layout: TutorialLayout.spotlight,
     icon: Icons.add_rounded,
@@ -128,6 +146,25 @@ enum TutorialStep {
         'Escribe qué trabajo es, la cantidad y el precio. '
         'Abajo verás el total. Al terminar toca Listo.',
     advanceOn: TutorialEvent.itemSheetClosed,
+  ),
+  moreBlocks(
+    layout: TutorialLayout.spotlight,
+    icon: Icons.dashboard_customize_outlined,
+    title: 'Hay más bloques',
+    body: 'Tu documento puede llevar más cosas. Toca Agregar otro bloque.',
+    advanceOn: TutorialEvent.blockMenuOpened,
+  ),
+  blockTypes(
+    layout: TutorialLayout.spotlight,
+    icon: Icons.view_list_outlined,
+    title: 'Tipos de bloque',
+    body:
+        'Texto: notas, garantía o condiciones.\n'
+        'Perfil: tus datos de contacto.\n'
+        'Medios de pago: cómo te pagan.\n'
+        'Agrégalos cuando los necesites.',
+    primaryLabel: 'Entendido',
+    fallback: 'moreBlocks',
   ),
   finish(
     layout: TutorialLayout.spotlight,
@@ -196,7 +233,11 @@ enum TutorialStep {
     client => OnboardingKeys.clientField,
     addBlock => OnboardingKeys.addBlock,
     chooseTable => OnboardingKeys.blockTable,
+    renameTable => OnboardingKeys.tableRename,
+    renameFill => OnboardingKeys.renameDialog,
     addItem => OnboardingKeys.firstTable,
+    moreBlocks => OnboardingKeys.addBlock,
+    blockTypes => OnboardingKeys.blockSheet,
     fillItem => OnboardingKeys.itemSheet,
     finish => OnboardingKeys.editorDone,
     _ => null,

@@ -13,6 +13,9 @@ abstract final class OnboardingKeys {
   static final addBlock = GlobalKey(debugLabel: 'tutorial.addBlock');
   static final blockTable = GlobalKey(debugLabel: 'tutorial.blockTable');
   static final firstTable = GlobalKey(debugLabel: 'tutorial.firstTable');
+  static final tableRename = GlobalKey(debugLabel: 'tutorial.tableRename');
+  static final renameDialog = GlobalKey(debugLabel: 'tutorial.renameDialog');
+  static final blockSheet = GlobalKey(debugLabel: 'tutorial.blockSheet');
   static final itemSheet = GlobalKey(debugLabel: 'tutorial.itemSheet');
   static final editorDone = GlobalKey(debugLabel: 'tutorial.editorDone');
 }
