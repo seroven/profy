@@ -12,6 +12,11 @@ import '../../../shared/widgets/app_confirm_dialog.dart';
 import '../../../shared/widgets/app_loading_panel.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/app_toast.dart';
+import '../../onboarding/models/onboarding_phase.dart';
+import '../../onboarding/onboarding_keys.dart';
+import '../../onboarding/providers/onboarding_provider.dart';
+import '../../onboarding/widgets/onboarding_bootstrap.dart';
+import '../../onboarding/widgets/tour_showcase.dart';
 import '../../settings/models/app_currency.dart';
 import '../../settings/models/measure_unit.dart';
 import '../../settings/providers/settings_providers.dart';
@@ -37,6 +42,10 @@ class ProformaEditorScreen extends ConsumerStatefulWidget {
 class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
   static const _debounce = Duration(milliseconds: 450);
   static const _documentMountDelay = Duration(seconds: 2);
+  static const _documentMountDelayTour = Duration(milliseconds: 120);
+
+  bool _editorReadyNotified = false;
+  bool _seededTourTable = false;
 
   final _clientController = TextEditingController();
   final _projectController = TextEditingController();
@@ -93,12 +102,50 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
     // Espera a que el screen (cabecera) pinte, luego loader fijo y montaje.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      final tourDelay =
+          ref.read(onboardingProvider).skipDocumentDelay;
       _documentMountTimer?.cancel();
-      _documentMountTimer = Timer(_documentMountDelay, () {
-        if (!mounted) return;
-        setState(() => _documentUiReady = true);
-      });
+      _documentMountTimer = Timer(
+        tourDelay ? _documentMountDelayTour : _documentMountDelay,
+        () {
+          if (!mounted) return;
+          setState(() => _documentUiReady = true);
+          _notifyEditorReadyIfNeeded();
+        },
+      );
     });
+  }
+
+  void _notifyEditorReadyIfNeeded() {
+    if (!_documentUiReady || _editorReadyNotified) return;
+    final phase = ref.read(onboardingProvider).phase;
+    if (phase != OnboardingPhase.waitingEditor &&
+        phase != OnboardingPhase.editorIntro &&
+        phase != OnboardingPhase.creating) {
+      return;
+    }
+    _editorReadyNotified = true;
+    ref.read(onboardingEditorReadyTickProvider.notifier).bump();
+  }
+
+  void _seedTourTableIfNeeded() {
+    final onboarding = ref.read(onboardingProvider);
+    if (!onboarding.seedTable || _seededTourTable) return;
+    if (_status != ProformaStatus.finished) {
+      final hasTable =
+          _document.blocks.any((block) => block is ProformaTableBlock);
+      if (!hasTable) {
+        final table = ProformaTableBlock.create();
+        setState(() {
+          _document = _document.copyWith(
+            blocks: [..._document.blocks, table],
+          );
+        });
+        _scheduleSave();
+      }
+    }
+    _seededTourTable = true;
+    ref.read(onboardingProvider.notifier).clearSeedTable();
   }
 
   void _scheduleSave() {
@@ -274,6 +321,19 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
       }
     });
 
+    ref.listen(onboardingProvider, (previous, next) {
+      if (next.seedTable && !(previous?.seedTable ?? false)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _seedTourTableIfNeeded();
+        });
+      }
+      if (next.phase == OnboardingPhase.waitingEditor && _documentUiReady) {
+        _notifyEditorReadyIfNeeded();
+      }
+    });
+
+    final tourActive = ref.watch(onboardingProvider).skipDocumentDelay;
+
     return Scaffold(
       backgroundColor: colorScheme.surface,
       appBar: AppBar(
@@ -316,115 +376,127 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
           final hasCompanyName = companyName != null && companyName.isNotEmpty;
 
           final bottomInset = MediaQuery.paddingOf(context).bottom;
+          final headerCard = AcrylicSurface(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    _CompanyLogo(path: logoPath),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            hasCompanyName
+                                ? companyName
+                                : 'Sin nombre de empresa',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: hasCompanyName
+                                  ? null
+                                  : colorScheme.onSurface.withValues(
+                                      alpha: 0.45,
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _code,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurface.withValues(
+                                alpha: 0.65,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ProformaStatusChip(status: _status),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                AppTextField(
+                  controller: _clientController,
+                  label: 'Cliente',
+                  textInputAction: TextInputAction.next,
+                  enabled: _status == ProformaStatus.draft,
+                  onChanged: (_) => _scheduleSave(),
+                ),
+                const SizedBox(height: 14),
+                AppTextField(
+                  controller: _projectController,
+                  label: 'Proyecto',
+                  textInputAction: TextInputAction.next,
+                  enabled: _status == ProformaStatus.draft,
+                  onChanged: (_) => _scheduleSave(),
+                ),
+                const SizedBox(height: 14),
+                AppTextField(
+                  controller: _phoneController,
+                  label: 'Teléfono',
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.done,
+                  enabled: _status == ProformaStatus.draft,
+                  onChanged: (_) => _scheduleSave(),
+                ),
+                const SizedBox(height: 14),
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: _status == ProformaStatus.draft ? _pickDate : null,
+                  child: InputDecorator(
+                    decoration: InputDecoration(
+                      labelText: 'Fecha',
+                      suffixIcon: _status == ProformaStatus.draft
+                          ? const Icon(Icons.calendar_today_outlined)
+                          : null,
+                    ),
+                    child: Text(
+                      _formatDate(_date),
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text('Moneda', style: theme.textTheme.titleSmall),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final item in AppCurrency.values)
+                      ChoiceChip(
+                        label: Text(item.label),
+                        selected: _currency == item,
+                        onSelected: _status == ProformaStatus.draft
+                            ? (_) {
+                                setState(() => _currency = item);
+                                _scheduleSave();
+                              }
+                            : null,
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          );
+
           return ListView(
             // Base + inset del sistema (nav bar / gestos): varía por dispositivo.
             padding: EdgeInsets.fromLTRB(20, 12, 20, 24 + bottomInset),
             children: [
-              AcrylicSurface(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        _CompanyLogo(path: logoPath),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                hasCompanyName
-                                    ? companyName
-                                    : 'Sin nombre de empresa',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: hasCompanyName
-                                      ? null
-                                      : colorScheme.onSurface.withValues(
-                                          alpha: 0.45,
-                                        ),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                _code,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.onSurface.withValues(
-                                    alpha: 0.65,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        ProformaStatusChip(status: _status),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    AppTextField(
-                      controller: _clientController,
-                      label: 'Cliente',
-                      textInputAction: TextInputAction.next,
-                      enabled: _status == ProformaStatus.draft,
-                      onChanged: (_) => _scheduleSave(),
-                    ),
-                    const SizedBox(height: 14),
-                    AppTextField(
-                      controller: _projectController,
-                      label: 'Proyecto',
-                      textInputAction: TextInputAction.next,
-                      enabled: _status == ProformaStatus.draft,
-                      onChanged: (_) => _scheduleSave(),
-                    ),
-                    const SizedBox(height: 14),
-                    AppTextField(
-                      controller: _phoneController,
-                      label: 'Teléfono',
-                      keyboardType: TextInputType.phone,
-                      textInputAction: TextInputAction.done,
-                      enabled: _status == ProformaStatus.draft,
-                      onChanged: (_) => _scheduleSave(),
-                    ),
-                    const SizedBox(height: 14),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: _status == ProformaStatus.draft ? _pickDate : null,
-                      child: InputDecorator(
-                        decoration: InputDecoration(
-                          labelText: 'Fecha',
-                          suffixIcon: _status == ProformaStatus.draft
-                              ? const Icon(Icons.calendar_today_outlined)
-                              : null,
-                        ),
-                        child: Text(
-                          _formatDate(_date),
-                          style: theme.textTheme.bodyLarge,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text('Moneda', style: theme.textTheme.titleSmall),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final item in AppCurrency.values)
-                          ChoiceChip(
-                            label: Text(item.label),
-                            selected: _currency == item,
-                            onSelected: _status == ProformaStatus.draft
-                                ? (_) {
-                                    setState(() => _currency = item);
-                                    _scheduleSave();
-                                  }
-                                : null,
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+              if (tourActive)
+                TourShowcase(
+                  showcaseKey: OnboardingKeys.editorHeader,
+                  title: 'Cabecera',
+                  description:
+                      'Aquí defines cliente, proyecto, teléfono, fecha y moneda. '
+                      'Se guardan solos mientras editas.',
+                  child: headerCard,
+                )
+              else
+                headerCard,
               const SizedBox(height: 22),
               if (_documentUiReady)
                 ProformaTableBuilder(
@@ -432,6 +504,10 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
                   defaultUnit: defaultUnit,
                   readOnly: _status == ProformaStatus.finished,
                   onChanged: _onDocumentChanged,
+                  addBlockShowcaseKey:
+                      tourActive ? OnboardingKeys.addBlock : null,
+                  addInTableShowcaseKey:
+                      tourActive ? OnboardingKeys.addInTable : null,
                 )
               else
                 const AppLoadingPanel(message: 'Cargando documento…'),
@@ -443,12 +519,27 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
                   label: const Text('Guardar'),
                 ),
                 const SizedBox(height: 10),
-                AppButton(
-                  label: 'Guardar y terminar',
-                  icon: Icons.check_circle_outline_rounded,
-                  isLoading: _actionBusy,
-                  onPressed: _actionBusy ? null : _finishProforma,
-                ),
+                if (tourActive)
+                  TourShowcase(
+                    showcaseKey: OnboardingKeys.editorDone,
+                    title: 'Listo',
+                    description:
+                        'Cuando termines, usa “Guardar y terminar” y luego '
+                        'podrás exportar o compartir el PDF. ¡Ya sabes lo esencial!',
+                    child: AppButton(
+                      label: 'Guardar y terminar',
+                      icon: Icons.check_circle_outline_rounded,
+                      isLoading: _actionBusy,
+                      onPressed: _actionBusy ? null : _finishProforma,
+                    ),
+                  )
+                else
+                  AppButton(
+                    label: 'Guardar y terminar',
+                    icon: Icons.check_circle_outline_rounded,
+                    isLoading: _actionBusy,
+                    onPressed: _actionBusy ? null : _finishProforma,
+                  ),
               ] else ...[
                 Text(
                   'Esta proforma está terminada. Exporta el PDF o reabre como borrador para editar.',

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'acrylic_surface.dart';
 
-/// Panel acrílico con spinner y mensaje (carga percibida).
+/// Panel con spinner y mensaje (carga percibida).
 class AppLoadingPanel extends StatelessWidget {
   const AppLoadingPanel({
     super.key,

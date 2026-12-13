@@ -128,6 +128,22 @@ class AuthService {
     return user;
   }
 
+  /// Abre sesión para un usuario ya validado por biometría del dispositivo.
+  Future<User> loginWithUserId(int userId) {
+    return withMinDuration(() async {
+      final user = await (database.select(database.users)
+            ..where((t) => t.id.equals(userId) & t.enable.equals(true)))
+          .getSingleOrNull();
+
+      if (user == null) {
+        throw AuthException('No se encontró la cuenta para desbloquear');
+      }
+
+      await sessionService.saveSession(user.id);
+      return user;
+    });
+  }
+
   Future<void> logout() {
     return withMinDuration(() async {
       await sessionService.clear();

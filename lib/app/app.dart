@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants/app_constants.dart';
 import '../features/auth/providers/auth_provider.dart';
+import '../features/onboarding/widgets/onboarding_bootstrap.dart';
 import '../shared/widgets/theme_switch_overlay.dart';
 import 'router.dart';
 import 'session_lifecycle.dart';
@@ -43,7 +44,7 @@ class ProfyApp extends ConsumerWidget {
     });
 
     // themeAnimationDuration en cero: el cambio real ocurre bajo el overlay
-    // sólido, sin lerp costoso del glass.
+    // sólido, sin lerp costoso de superficies.
     return SessionLifecycle(
       child: Stack(
         textDirection: TextDirection.ltr,
@@ -58,6 +59,7 @@ class ProfyApp extends ConsumerWidget {
             routerConfig: router,
           ),
           const ThemeSwitchOverlay(),
+          const OnboardingBootstrap(),
         ],
       ),
     );

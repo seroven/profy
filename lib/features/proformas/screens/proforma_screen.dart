@@ -8,6 +8,8 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_confirm_dialog.dart';
 import '../../../shared/widgets/app_loading_panel.dart';
 import '../../../shared/widgets/app_toast.dart';
+import '../../onboarding/onboarding_keys.dart';
+import '../../onboarding/widgets/tour_showcase.dart';
 import '../../settings/providers/settings_providers.dart';
 import '../../templates/providers/template_providers.dart';
 import '../../templates/widgets/template_picker_sheet.dart';
@@ -163,11 +165,19 @@ class _ProformaScreenState extends ConsumerState<ProformaScreen> {
                     return ListView(
                       padding: const EdgeInsets.fromLTRB(20, 18, 20, 120),
                       children: [
-                        AppButton(
-                          label: 'Nueva proforma',
-                          icon: Icons.add_rounded,
-                          isLoading: _creating,
-                          onPressed: _creating ? null : _create,
+                        TourShowcase(
+                          showcaseKey: OnboardingKeys.newProforma,
+                          title: 'Nueva proforma',
+                          description:
+                              'Aquí creas una proforma. Puedes partir en blanco '
+                              'o desde una plantilla; en este recorrido creamos '
+                              'una en blanco para mostrarte el editor.',
+                          child: AppButton(
+                            label: 'Nueva proforma',
+                            icon: Icons.add_rounded,
+                            isLoading: _creating,
+                            onPressed: _creating ? null : _create,
+                          ),
                         ),
                         const SizedBox(height: 16),
                         if (items.isEmpty)

@@ -7,7 +7,7 @@ import '../../app/theme/app_motion.dart';
 import '../../app/theme/theme_switch_controller.dart';
 
 /// Capa sólida durante cambios de modo/color.
-/// Evita animar el glass mientras el ThemeData haría lerp.
+/// Evita animar superficies mientras el ThemeData haría lerp.
 class ThemeSwitchOverlay extends ConsumerStatefulWidget {
   const ThemeSwitchOverlay({super.key});
 

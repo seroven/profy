@@ -8,6 +8,8 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_loading_panel.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/app_toast.dart';
+import '../../onboarding/onboarding_keys.dart';
+import '../../onboarding/widgets/tour_showcase.dart';
 import '../providers/settings_providers.dart';
 import '../widgets/settings_subpage_scaffold.dart';
 
@@ -165,56 +167,75 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                AppTextField(
-                  controller: _firstNameController,
-                  label: 'Nombres',
-                  textInputAction: TextInputAction.next,
-                  enabled: !_saving,
-                ),
-                const SizedBox(height: 14),
-                AppTextField(
-                  controller: _lastNameController,
-                  label: 'Apellidos',
-                  textInputAction: TextInputAction.next,
-                  enabled: !_saving,
-                ),
-                const SizedBox(height: 14),
-                AppTextField(
-                  controller: _phoneController,
-                  label: 'Teléfono',
-                  keyboardType: TextInputType.phone,
-                  textInputAction: TextInputAction.next,
-                  enabled: !_saving,
-                ),
-                const SizedBox(height: 14),
-                AppTextField(
-                  controller: _dniController,
-                  label: 'DNI',
-                  keyboardType: TextInputType.number,
-                  textInputAction: TextInputAction.next,
-                  enabled: !_saving,
-                ),
-                const SizedBox(height: 14),
-                AppTextField(
-                  controller: _rucController,
-                  label: 'RUC',
-                  keyboardType: TextInputType.number,
-                  textInputAction: TextInputAction.next,
-                  enabled: !_saving,
-                ),
-                const SizedBox(height: 14),
-                AppTextField(
-                  controller: _emailController,
-                  label: 'Email',
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.done,
-                  enabled: !_saving,
+                TourShowcase(
+                  showcaseKey: OnboardingKeys.profileForm,
+                  title: 'Tu perfil',
+                  description:
+                      'Completa nombres, contacto y documentos. Se usan en '
+                      'tus proformas (bloque de perfil).',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppTextField(
+                        controller: _firstNameController,
+                        label: 'Nombres',
+                        textInputAction: TextInputAction.next,
+                        enabled: !_saving,
+                      ),
+                      const SizedBox(height: 14),
+                      AppTextField(
+                        controller: _lastNameController,
+                        label: 'Apellidos',
+                        textInputAction: TextInputAction.next,
+                        enabled: !_saving,
+                      ),
+                      const SizedBox(height: 14),
+                      AppTextField(
+                        controller: _phoneController,
+                        label: 'Teléfono',
+                        keyboardType: TextInputType.phone,
+                        textInputAction: TextInputAction.next,
+                        enabled: !_saving,
+                      ),
+                      const SizedBox(height: 14),
+                      AppTextField(
+                        controller: _dniController,
+                        label: 'DNI',
+                        keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.next,
+                        enabled: !_saving,
+                      ),
+                      const SizedBox(height: 14),
+                      AppTextField(
+                        controller: _rucController,
+                        label: 'RUC',
+                        keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.next,
+                        enabled: !_saving,
+                      ),
+                      const SizedBox(height: 14),
+                      AppTextField(
+                        controller: _emailController,
+                        label: 'Email',
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.done,
+                        enabled: !_saving,
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 24),
-                AppButton(
-                  label: 'Guardar',
-                  isLoading: _saving,
-                  onPressed: _saving ? null : _save,
+                TourShowcase(
+                  showcaseKey: OnboardingKeys.profileSave,
+                  title: 'Guardar',
+                  description:
+                      'Guarda cuando quieras. Luego te llevamos a crear tu '
+                      'primera proforma.',
+                  child: AppButton(
+                    label: 'Guardar',
+                    isLoading: _saving,
+                    onPressed: _saving ? null : _save,
+                  ),
                 ),
               ],
             ),

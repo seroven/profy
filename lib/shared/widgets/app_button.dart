@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/app_motion.dart';
 import 'acrylic_surface.dart';
 
-/// Botón primario con identidad acrílica / glass.
+/// Botón primario con superficie sólida.
 class AppButton extends StatefulWidget {
   const AppButton({
     super.key,

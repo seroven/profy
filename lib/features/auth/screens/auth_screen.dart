@@ -27,6 +27,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   bool _obscurePassword = true;
   bool _isSubmitting = false;
+  bool _biometricPrompted = false;
   String _password = '';
 
   @override
@@ -56,6 +57,28 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         AppToast.error(context, error);
       });
     }
+  }
+
+  Future<void> _loginWithBiometrics({bool fromAuto = false}) async {
+    if (_isSubmitting) return;
+    setState(() => _isSubmitting = true);
+    final error = await ref.read(authProvider.notifier).loginWithBiometrics();
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    if (error == null || error == 'cancelled') return;
+    if (!fromAuto) {
+      AppToast.error(context, error);
+    }
+  }
+
+  void _maybeAutoBiometric(bool available) {
+    if (!available || _biometricPrompted || _isSubmitting) return;
+    _biometricPrompted = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _loginWithBiometrics(fromAuto: true);
+    });
   }
 
   @override
@@ -101,6 +124,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       ),
       data: (auth) {
         final needsSetup = auth.needsSetup;
+        final biometricAsync = ref.watch(biometricUnlockAvailableProvider);
+        final biometricAvailable = biometricAsync.valueOrNull ?? false;
+        if (!needsSetup && biometricAvailable) {
+          _maybeAutoBiometric(true);
+        }
 
         return Scaffold(
           backgroundColor: Colors.transparent,
@@ -245,6 +273,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                   isLoading: _isSubmitting,
                                   onPressed: _isSubmitting ? null : _submit,
                                 ),
+                                if (!needsSetup && biometricAvailable) ...[
+                                  const SizedBox(height: 14),
+                                  OutlinedButton.icon(
+                                    onPressed: _isSubmitting
+                                        ? null
+                                        : () => _loginWithBiometrics(),
+                                    icon: const Icon(Icons.fingerprint_rounded),
+                                    label: const Text('Ingresar con huella'),
+                                  ),
+                                ],
                               ],
                             ),
                           ),

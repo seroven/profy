@@ -49,6 +49,8 @@ dependencies:
   flutter_native_splash: ^2.4.6
   archive: ^4.0.9
   file_picker: 12.0.0-beta.7
+  showcaseview: ^5.1.0
+  local_auth: ^3.0.3
 
 dev_dependencies:
   flutter_test:

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'acrylic_surface.dart';
 import 'app_button.dart';
 
-/// Modal de confirmación reutilizable (sí / no) con estilo acrílico.
+/// Modal de confirmación reutilizable (sí / no).
 class AppConfirmDialog extends StatelessWidget {
   const AppConfirmDialog({
     super.key,

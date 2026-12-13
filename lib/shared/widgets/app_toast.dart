@@ -206,8 +206,7 @@ class _AppToastHostState extends State<_AppToastHost>
     final radius = BorderRadius.circular(widget.borderRadius);
     final restingTop = media.padding.top + 12;
 
-    // BackdropFilter falla dentro de Transform/Opacity (Slide/FadeTransition).
-    // Animamos la posición por layout para que el acrílico se vea desde el inicio.
+    // Animamos la posición por layout (evita pelear con Opacity/Transform).
     return AnimatedBuilder(
       animation: _progress,
       builder: (context, child) {

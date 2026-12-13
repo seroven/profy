@@ -11,6 +11,7 @@ import '../../../shared/widgets/app_confirm_dialog.dart';
 import '../../../shared/widgets/app_loading_panel.dart';
 import '../../../shared/widgets/app_toast.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../onboarding/widgets/onboarding_bootstrap.dart';
 import '../../proformas/providers/proforma_providers.dart';
 import '../providers/settings_providers.dart';
 import '../providers/theme_sync.dart';
@@ -259,6 +260,7 @@ class _ConfiguracionScreenState extends ConsumerState<ConfiguracionScreen> {
                                 '${ConfiguracionScreen.routePath}/contrasena',
                               ),
                             ),
+                            _BiometricUnlockTile(),
                           ],
                         ),
                         const SizedBox(height: 18),
@@ -340,6 +342,21 @@ class _ConfiguracionScreenState extends ConsumerState<ConfiguracionScreen> {
                         ),
                         const SizedBox(height: 18),
                         SettingsSection(
+                          title: 'Ayuda',
+                          children: [
+                            SettingsTile(
+                              icon: Icons.school_outlined,
+                              title: 'Ver tutorial',
+                              subtitle:
+                                  'Recorrido guiado: perfil y crear una proforma',
+                              onTap: () => ref
+                                  .read(onboardingRestartRequestProvider.notifier)
+                                  .bump(),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                        SettingsSection(
                           title: 'Sesión',
                           children: [
                             Padding(
@@ -360,6 +377,75 @@ class _ConfiguracionScreenState extends ConsumerState<ConfiguracionScreen> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _BiometricUnlockTile extends ConsumerStatefulWidget {
+  @override
+  ConsumerState<_BiometricUnlockTile> createState() =>
+      _BiometricUnlockTileState();
+}
+
+class _BiometricUnlockTileState extends ConsumerState<_BiometricUnlockTile> {
+  bool _busy = false;
+  bool? _deviceSupported;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSupport();
+  }
+
+  Future<void> _loadSupport() async {
+    final biometric = await ref.read(biometricServiceProvider.future);
+    final supported = await biometric.canAuthenticate();
+    if (!mounted) return;
+    setState(() => _deviceSupported = supported);
+  }
+
+  Future<void> _toggle(bool value) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final ok =
+        await ref.read(authProvider.notifier).setBiometricUnlockEnabled(value);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!ok && value) {
+      AppToast.error(
+        context,
+        'No se pudo activar. Confirma la biometría del dispositivo.',
+      );
+    } else {
+      AppToast.success(
+        context,
+        value ? 'Ingreso con huella activado' : 'Ingreso con huella desactivado',
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_deviceSupported == false) {
+      return const SizedBox.shrink();
+    }
+
+    final biometricAsync = ref.watch(biometricServiceProvider);
+    final enabled = biometricAsync.valueOrNull?.isEnabled ?? false;
+
+    return SettingsTile(
+      icon: Icons.fingerprint_rounded,
+      title: 'Ingreso con huella',
+      subtitle: _deviceSupported == null
+          ? 'Comprobando…'
+          : 'Desbloquea la app sin contraseña',
+      onTap: _busy || _deviceSupported != true
+          ? null
+          : () => _toggle(!enabled),
+      trailing: Switch.adaptive(
+        value: enabled,
+        onChanged: _busy || _deviceSupported != true ? null : _toggle,
       ),
     );
   }

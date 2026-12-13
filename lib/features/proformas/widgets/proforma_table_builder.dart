@@ -10,6 +10,7 @@ import '../../../app/theme/app_motion.dart';
 import '../../../shared/widgets/acrylic_surface.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_confirm_dialog.dart';
+import '../../onboarding/widgets/tour_showcase.dart';
 import '../../settings/models/measure_unit.dart';
 import '../../settings/models/payment_method_type.dart';
 import '../../../core/database/app_database.dart';
@@ -91,6 +92,8 @@ class ProformaTableBuilder extends StatelessWidget {
     required this.onChanged,
     this.readOnly = false,
     this.textImageFolder = 'proforma_text',
+    this.addBlockShowcaseKey,
+    this.addInTableShowcaseKey,
   });
 
   final ProformaDocument document;
@@ -100,6 +103,10 @@ class ProformaTableBuilder extends StatelessWidget {
 
   /// Carpeta bajo `profy_images/` para adjuntos de bloques de texto.
   final String textImageFolder;
+
+  /// Targets opcionales del tutorial guiado.
+  final GlobalKey? addBlockShowcaseKey;
+  final GlobalKey? addInTableShowcaseKey;
 
   List<ProformaBlock> get _blocks => List<ProformaBlock>.from(document.blocks);
 
@@ -223,6 +230,7 @@ class ProformaTableBuilder extends StatelessWidget {
                     child: _blockEditor(
                       blocks[index],
                       reorderHandle: const SizedBox.shrink(),
+                      showcaseAddInTable: index == 0,
                     ),
                   ),
               ],
@@ -267,16 +275,27 @@ class ProformaTableBuilder extends StatelessWidget {
                   padding: EdgeInsets.only(
                     bottom: index == blocks.length - 1 ? 0 : 14,
                   ),
-                  child: _blockEditor(block, reorderHandle: reorderHandle),
+                  child: _blockEditor(
+                    block,
+                    reorderHandle: reorderHandle,
+                    showcaseAddInTable: index == 0,
+                  ),
                 );
               },
             ),
           if (!readOnly) ...[
             const SizedBox(height: 14),
-            AppButton(
-              label: blocks.isEmpty ? 'Agregar bloque' : 'Agregar otro bloque',
-              icon: Icons.add_rounded,
-              onPressed: () => _openDocumentMenu(context, actions),
+            _maybeShowcase(
+              key: addBlockShowcaseKey,
+              title: 'Agregar bloque',
+              description:
+                  'Añade tablas, textos, tu perfil o medios de pago. '
+                  'El cuerpo de la proforma se arma con estos bloques.',
+              child: AppButton(
+                label: blocks.isEmpty ? 'Agregar bloque' : 'Agregar otro bloque',
+                icon: Icons.add_rounded,
+                onPressed: () => _openDocumentMenu(context, actions),
+              ),
             ),
           ],
         ],
@@ -284,7 +303,26 @@ class ProformaTableBuilder extends StatelessWidget {
     );
   }
 
-  Widget _blockEditor(ProformaBlock block, {required Widget reorderHandle}) {
+  Widget _maybeShowcase({
+    required GlobalKey? key,
+    required String title,
+    required String description,
+    required Widget child,
+  }) {
+    if (key == null) return child;
+    return TourShowcase(
+      showcaseKey: key,
+      title: title,
+      description: description,
+      child: child,
+    );
+  }
+
+  Widget _blockEditor(
+    ProformaBlock block, {
+    required Widget reorderHandle,
+    bool showcaseAddInTable = false,
+  }) {
     return switch (block) {
       final ProformaTableBlock table => _TableBlock(
           table: table,
@@ -292,6 +330,8 @@ class ProformaTableBuilder extends StatelessWidget {
           reorderHandle: reorderHandle,
           onChanged: _replaceBlock,
           onRemove: () => _removeBlock(table.id),
+          addInTableShowcaseKey:
+              showcaseAddInTable ? addInTableShowcaseKey : null,
         ),
       final ProformaTextBlock text => _TextBlockEditor(
           block: text,
@@ -982,6 +1022,7 @@ class _TableBlock extends StatelessWidget {
     required this.onChanged,
     required this.onRemove,
     required this.reorderHandle,
+    this.addInTableShowcaseKey,
   });
 
   final ProformaTableBlock table;
@@ -989,6 +1030,7 @@ class _TableBlock extends StatelessWidget {
   final ValueChanged<ProformaBlock> onChanged;
   final VoidCallback onRemove;
   final Widget reorderHandle;
+  final GlobalKey? addInTableShowcaseKey;
 
   void _updateSection(ProformaSection section) {
     onChanged(
@@ -1095,6 +1137,19 @@ class _TableBlock extends StatelessWidget {
     }
   }
 
+  Widget _wrapAddInTableShowcase({required Widget child}) {
+    final key = addInTableShowcaseKey;
+    if (key == null) return child;
+    return TourShowcase(
+      showcaseKey: key,
+      title: 'Agregar en la tabla',
+      description:
+          'Desde aquí sumas secciones, ítems, sumas o descuentos. '
+          'Es lo principal para armar el cuerpo de la cotización.',
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1114,10 +1169,12 @@ class _TableBlock extends StatelessWidget {
             expanded: expanded,
             onToggle: toggle,
             trailing: [
-              _AddMenuButton(
-                tooltip: 'Agregar en tabla',
-                items: actions,
-                onSelected: (id) => _onAction(context, id),
+              _wrapAddInTableShowcase(
+                child: _AddMenuButton(
+                  tooltip: 'Agregar en tabla',
+                  items: actions,
+                  onSelected: (id) => _onAction(context, id),
+                ),
               ),
               reorderHandle,
               _DocDeleteButton(
