@@ -170,6 +170,7 @@ class _TutorialOverlayState extends ConsumerState<TutorialOverlay>
     final card = _TutorialCard(
       step: step,
       ready: state.ready,
+      compact: media.viewInsets.bottom > 0,
       confirmExit: _confirmExit,
       pulse: _pulse,
       arrow: step.layout == TutorialLayout.spotlight && hole != null
@@ -396,12 +397,21 @@ class _CardLayout extends SingleChildLayoutDelegate {
       TutorialLayout.spotlight =>
         h == null
             ? bottom - childSize.height
-            : below
-            ? h.bottom + 2
-            : h.top - childSize.height - 2,
+            : _spotlightY(h, childSize.height),
     };
     final maxY = math.max(top, bottom - childSize.height);
     return Offset(x, y.clamp(top, maxY));
+  }
+
+  /// Prefiere el lado indicado; si no cabe, prueba el otro para no tapar el
+  /// objetivo (p. ej. con el teclado abierto).
+  double _spotlightY(Rect h, double height) {
+    final belowY = h.bottom + 2;
+    final aboveY = h.top - height - 2;
+    final fitsBelow = belowY + height <= bottom;
+    final fitsAbove = aboveY >= top;
+    if (below) return fitsBelow || !fitsAbove ? belowY : aboveY;
+    return fitsAbove || !fitsBelow ? aboveY : belowY;
   }
 
   @override
@@ -424,6 +434,7 @@ class _TutorialCard extends StatelessWidget {
   const _TutorialCard({
     required this.step,
     required this.ready,
+    required this.compact,
     required this.confirmExit,
     required this.pulse,
     required this.arrow,
@@ -436,6 +447,7 @@ class _TutorialCard extends StatelessWidget {
 
   final TutorialStep step;
   final bool ready;
+  final bool compact;
   final bool confirmExit;
   final double pulse;
   final _ArrowSpec? arrow;
@@ -555,7 +567,7 @@ class _TutorialCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         header,
-        if (step.isCounted) ...[
+        if (step.isCounted && !compact) ...[
           const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(99),
@@ -566,14 +578,14 @@ class _TutorialCard extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: 14),
+        SizedBox(height: compact ? 8 : 14),
         text,
-        const SizedBox(height: 16),
+        SizedBox(height: compact ? 10 : 16),
         if (step.primaryLabel != null)
           ..._buttons(context)
         else
           _tapHint(context),
-        if (!centered)
+        if (!centered && !compact)
           TextButton.icon(
             onPressed: onClose,
             icon: const Icon(Icons.close_rounded, size: 18),

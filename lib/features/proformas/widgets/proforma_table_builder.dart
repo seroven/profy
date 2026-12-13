@@ -49,10 +49,7 @@ class _PendingFieldFocus {
 
 /// Propaga si el documento es solo lectura (proforma terminada).
 class _DocEditScope extends InheritedWidget {
-  const _DocEditScope({
-    required this.readOnly,
-    required super.child,
-  });
+  const _DocEditScope({required this.readOnly, required super.child});
 
   final bool readOnly;
 
@@ -153,11 +150,7 @@ class ProformaTableBuilder extends StatelessWidget {
         icon: Icons.table_chart_outlined,
         tutorialKey: OnboardingKeys.blockTable,
       ),
-      const _AddAction(
-        id: 'text',
-        label: 'Texto',
-        icon: Icons.notes_rounded,
-      ),
+      const _AddAction(id: 'text', label: 'Texto', icon: Icons.notes_rounded),
       if (!hasProfile)
         const _AddAction(
           id: 'profile',
@@ -197,8 +190,8 @@ class ProformaTableBuilder extends StatelessWidget {
     final helpText = readOnly
         ? 'Vista del documento. Reabre como borrador para editar.'
         : blocks.length > 1
-            ? 'Usa ≡ junto a eliminar para reordenar bloques.'
-            : 'Agrega tablas, textos, perfil o medios de pago al documento.';
+        ? 'Usa ≡ junto a eliminar para reordenar bloques.'
+        : 'Agrega tablas, textos, perfil o medios de pago al documento.';
 
     return _DocEditScope(
       readOnly: readOnly,
@@ -282,10 +275,7 @@ class ProformaTableBuilder extends StatelessWidget {
                   padding: EdgeInsets.only(
                     bottom: index == blocks.length - 1 ? 0 : 14,
                   ),
-                  child: _blockEditor(
-                    block,
-                    reorderHandle: reorderHandle,
-                  ),
+                  child: _blockEditor(block, reorderHandle: reorderHandle),
                 );
               },
             ),
@@ -303,34 +293,31 @@ class ProformaTableBuilder extends StatelessWidget {
     );
   }
 
-  Widget _blockEditor(
-    ProformaBlock block, {
-    required Widget reorderHandle,
-  }) {
+  Widget _blockEditor(ProformaBlock block, {required Widget reorderHandle}) {
     return switch (block) {
       final ProformaTableBlock table => _TableBlock(
-          table: table,
-          defaultUnit: defaultUnit,
-          reorderHandle: reorderHandle,
-          onChanged: _replaceBlock,
-          onRemove: () => _removeBlock(table.id),
-          plusKey: block.id == _firstTableId ? firstTablePlusKey : null,
-        ),
+        table: table,
+        defaultUnit: defaultUnit,
+        reorderHandle: reorderHandle,
+        onChanged: _replaceBlock,
+        onRemove: () => _removeBlock(table.id),
+        plusKey: block.id == _firstTableId ? firstTablePlusKey : null,
+      ),
       final ProformaTextBlock text => _TextBlockEditor(
-          block: text,
-          imageFolder: textImageFolder,
-          reorderHandle: reorderHandle,
-          onChanged: _replaceBlock,
-          onRemove: () => _removeBlock(text.id),
-        ),
+        block: text,
+        imageFolder: textImageFolder,
+        reorderHandle: reorderHandle,
+        onChanged: _replaceBlock,
+        onRemove: () => _removeBlock(text.id),
+      ),
       final ProformaProfileBlock profile => _ProfileBlockPreview(
-          reorderHandle: reorderHandle,
-          onRemove: () => _removeBlock(profile.id),
-        ),
+        reorderHandle: reorderHandle,
+        onRemove: () => _removeBlock(profile.id),
+      ),
       final ProformaPaymentMethodsBlock payment => _PaymentMethodsBlockPreview(
-          reorderHandle: reorderHandle,
-          onRemove: () => _removeBlock(payment.id),
-        ),
+        reorderHandle: reorderHandle,
+        onRemove: () => _removeBlock(payment.id),
+      ),
     };
   }
 
@@ -586,27 +573,31 @@ class _TextBlockEditorState extends ConsumerState<_TextBlockEditor> {
                   message: readOnly
                       ? 'Emoji'
                       : hasEmoji
-                          ? 'Cambiar emoji (mantener para quitar)'
-                          : 'Elegir emoji',
+                      ? 'Cambiar emoji (mantener para quitar)'
+                      : 'Elegir emoji',
                   child: Material(
-                    color: colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.55),
+                    color: colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.55,
+                    ),
                     borderRadius: BorderRadius.circular(12),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
                       onTap: readOnly ? null : _pickEmoji,
-                      onLongPress:
-                          readOnly || !hasEmoji ? null : _clearEmoji,
+                      onLongPress: readOnly || !hasEmoji ? null : _clearEmoji,
                       child: SizedBox(
                         width: 52,
                         height: 52,
                         child: Center(
                           child: hasEmoji
-                              ? Text(emoji, style: const TextStyle(fontSize: 26))
+                              ? Text(
+                                  emoji,
+                                  style: const TextStyle(fontSize: 26),
+                                )
                               : Icon(
                                   Icons.emoji_emotions_outlined,
-                                  color: colorScheme.onSurface
-                                      .withValues(alpha: 0.7),
+                                  color: colorScheme.onSurface.withValues(
+                                    alpha: 0.7,
+                                  ),
                                 ),
                         ),
                       ),
@@ -835,8 +826,7 @@ class _ProfileBlockPreview extends ConsumerWidget {
                 children: [
                   CircleAvatar(
                     radius: 28,
-                    backgroundImage:
-                        hasPhoto ? FileImage(File(photo)) : null,
+                    backgroundImage: hasPhoto ? FileImage(File(photo)) : null,
                     child: hasPhoto
                         ? null
                         : const Icon(Icons.person_outline_rounded),
@@ -847,8 +837,9 @@ class _ProfileBlockPreview extends ConsumerWidget {
                         ? Text(
                             'Perfil sin datos aún.',
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.55),
+                              color: theme.colorScheme.onSurface.withValues(
+                                alpha: 0.55,
+                              ),
                             ),
                           )
                         : Column(
@@ -946,15 +937,12 @@ class _PaymentMethodsBlockPreview extends ConsumerWidget {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          switch (PaymentMethodType.fromCode(method.type)) {
-                            PaymentMethodType.yape => Icons.qr_code_2_rounded,
-                            PaymentMethodType.plin => Icons.bolt_rounded,
-                            PaymentMethodType.bankAccount =>
-                              Icons.account_balance_outlined,
-                          },
-                          size: 20,
-                        ),
+                        Icon(switch (PaymentMethodType.fromCode(method.type)) {
+                          PaymentMethodType.yape => Icons.qr_code_2_rounded,
+                          PaymentMethodType.plin => Icons.bolt_rounded,
+                          PaymentMethodType.bankAccount =>
+                            Icons.account_balance_outlined,
+                        }, size: 20),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
@@ -969,8 +957,9 @@ class _PaymentMethodsBlockPreview extends ConsumerWidget {
                               Text(
                                 _paymentSubtitle(method),
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurface
-                                      .withValues(alpha: 0.65),
+                                  color: theme.colorScheme.onSurface.withValues(
+                                    alpha: 0.65,
+                                  ),
                                 ),
                               ),
                             ],
@@ -992,14 +981,12 @@ class _PaymentMethodsBlockPreview extends ConsumerWidget {
   String _paymentSubtitle(PaymentMethod method) {
     final type = PaymentMethodType.fromCode(method.type);
     final extra = switch (type) {
-      PaymentMethodType.yape || PaymentMethodType.plin =>
-        method.phone ?? 'Sin teléfono',
+      PaymentMethodType.yape ||
+      PaymentMethodType.plin => method.phone ?? 'Sin teléfono',
       PaymentMethodType.bankAccount => [
-          if (method.accountNumber != null)
-            'Cuenta ${method.accountNumber}',
-          if (method.interbankNumber != null)
-            'CCI ${method.interbankNumber}',
-        ].join(' · '),
+        if (method.accountNumber != null) 'Cuenta ${method.accountNumber}',
+        if (method.interbankNumber != null) 'CCI ${method.interbankNumber}',
+      ].join(' · '),
     };
     return '${type.label}${extra.isEmpty ? '' : ' · $extra'}';
   }
@@ -1040,9 +1027,7 @@ class _TableBlock extends StatelessWidget {
   void _addSection() {
     final section = ProformaSection.create();
     _PendingFieldFocus.request('sec_desc_${section.id}');
-    onChanged(
-      table.copyWith(sections: [...table.sections, section]),
-    );
+    onChanged(table.copyWith(sections: [...table.sections, section]));
   }
 
   void _removeSection(String sectionId) {
@@ -1058,9 +1043,7 @@ class _TableBlock extends StatelessWidget {
     final isChain = ProformaTotals.hasAnySum(table.rows);
     final sum = ProformaSumRow.create(
       targetId: table.id,
-      target: isChain
-          ? ProformaSumTarget.chain
-          : ProformaSumTarget.table,
+      target: isChain ? ProformaSumTarget.chain : ProformaSumTarget.table,
     );
     _PendingFieldFocus.request('sum_label_${sum.id}');
     _setRows([...table.rows, sum]);
@@ -1092,7 +1075,8 @@ class _TableBlock extends StatelessWidget {
       ),
     ];
 
-    final canSumScope = ProformaTotals.tableHasSummableScope(table.sections) ||
+    final canSumScope =
+        ProformaTotals.tableHasSummableScope(table.sections) ||
         ProformaTotals.hasAnySum(table.rows);
     if (canSumScope && ProformaTotals.canAddSum(table.rows)) {
       actions.add(
@@ -1134,8 +1118,7 @@ class _TableBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final title =
-        table.name.trim().isEmpty ? 'Sin nombre' : table.name.trim();
+    final title = table.name.trim().isEmpty ? 'Sin nombre' : table.name.trim();
     final actions = _actions();
 
     return AcrylicSurface(
@@ -1155,8 +1138,10 @@ class _TableBlock extends StatelessWidget {
                 tooltip: 'Agregar en tabla',
                 items: actions,
                 onSelected: (id) => _onAction(context, id),
-                onOpened: () =>
-                    TutorialEvents.notify(context, TutorialEvent.tableMenuOpened),
+                onOpened: () => TutorialEvents.notify(
+                  context,
+                  TutorialEvent.tableMenuOpened,
+                ),
               ),
               reorderHandle,
               _DocDeleteButton(
@@ -1196,13 +1181,11 @@ class _TableBlock extends StatelessWidget {
                 onRowsChanged: _setRows,
                 indent: 0,
               ),
-              if (table.sections.isEmpty &&
-                  !_DocEditScope.readOnlyOf(context))
+              if (table.sections.isEmpty && !_DocEditScope.readOnlyOf(context))
                 Text(
                   'Agrega una sección con el botón +',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color:
-                        theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
                   ),
                 ),
             ],
@@ -1242,9 +1225,7 @@ class _SectionBlock extends StatelessWidget {
     final subsection = ProformaSubsection.create();
     _PendingFieldFocus.request('sub_desc_${subsection.id}');
     onChanged(
-      section.copyWith(
-        subsections: [...section.subsections, subsection],
-      ),
+      section.copyWith(subsections: [...section.subsections, subsection]),
     );
   }
 
@@ -1253,9 +1234,7 @@ class _SectionBlock extends StatelessWidget {
     final isChain = ProformaTotals.hasAnySum(section.rows);
     final sum = ProformaSumRow.create(
       targetId: section.id,
-      target: isChain
-          ? ProformaSumTarget.chain
-          : ProformaSumTarget.section,
+      target: isChain ? ProformaSumTarget.chain : ProformaSumTarget.section,
     );
     _PendingFieldFocus.request('sum_label_${sum.id}');
     _setRows([...section.rows, sum]);
@@ -1319,11 +1298,7 @@ class _SectionBlock extends StatelessWidget {
     }
 
     actions.add(
-      const _AddAction(
-        id: 'item',
-        label: 'Ítem',
-        icon: Icons.notes_rounded,
-      ),
+      const _AddAction(id: 'item', label: 'Ítem', icon: Icons.notes_rounded),
     );
     if (section.isEmpty) {
       actions.add(
@@ -1347,9 +1322,7 @@ class _SectionBlock extends StatelessWidget {
       actions.add(
         _AddAction(
           id: 'sum',
-          label: ProformaTotals.hasAnySum(section.rows)
-              ? 'Suma neta'
-              : 'Suma',
+          label: ProformaTotals.hasAnySum(section.rows) ? 'Suma neta' : 'Suma',
           icon: Icons.functions_rounded,
         ),
       );
@@ -1517,9 +1490,7 @@ class _SubsectionBlock extends StatelessWidget {
     final isChain = ProformaTotals.hasAnySum(subsection.rows);
     final sum = ProformaSumRow.create(
       targetId: subsection.id,
-      target: isChain
-          ? ProformaSumTarget.chain
-          : ProformaSumTarget.subsection,
+      target: isChain ? ProformaSumTarget.chain : ProformaSumTarget.subsection,
     );
     _PendingFieldFocus.request('sum_label_${sum.id}');
     _setRows([...subsection.rows, sum]);
@@ -1545,11 +1516,7 @@ class _SubsectionBlock extends StatelessWidget {
   List<_AddAction> _actions() {
     final hasItems = subsection.rows.any((row) => row is ProformaItemRow);
     final actions = <_AddAction>[
-      const _AddAction(
-        id: 'item',
-        label: 'Ítem',
-        icon: Icons.notes_rounded,
-      ),
+      const _AddAction(id: 'item', label: 'Ítem', icon: Icons.notes_rounded),
     ];
     if (hasItems && ProformaTotals.canAddSum(subsection.rows)) {
       actions.add(
@@ -1671,8 +1638,7 @@ List<Widget> _contentRows({
                 if (item.id == updated.id) updated else item,
             ]);
           },
-          onRemove: () =>
-              onRowsChanged(ProformaTotals.removeRow(rows, row.id)),
+          onRemove: () => onRowsChanged(ProformaTotals.removeRow(rows, row.id)),
         )
       else if (row is ProformaSumRow || row is ProformaDiscountRow)
         _FinanceRow(
@@ -1687,8 +1653,7 @@ List<Widget> _contentRows({
                 if (item.id == updated.id) updated else item,
             ]);
           },
-          onRemove: () =>
-              onRowsChanged(ProformaTotals.removeRow(rows, row.id)),
+          onRemove: () => onRowsChanged(ProformaTotals.removeRow(rows, row.id)),
         ),
     ],
   ];
@@ -1885,10 +1850,7 @@ class _FinanceRow extends StatelessWidget {
           children: [
             _MetaHeader(
               children: [
-                _TypeChip(
-                  label: chipLabel,
-                  tone: _ChipTone.sum,
-                ),
+                _TypeChip(label: chipLabel, tone: _ChipTone.sum),
                 const Spacer(),
                 Text(
                   _money(value),
@@ -2012,10 +1974,10 @@ class _TypeChip extends StatelessWidget {
     return Text(
       label,
       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: color,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.3,
-          ),
+        color: color,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 0.3,
+      ),
     );
   }
 }
@@ -2085,7 +2047,8 @@ class _CollapseHost extends StatefulWidget {
     BuildContext context,
     bool expanded,
     VoidCallback toggle,
-  ) headerBuilder;
+  )
+  headerBuilder;
   final Widget body;
 
   @override
@@ -2201,11 +2164,11 @@ class _DocDeleteButton extends StatelessWidget {
 
     final iconWidget = Icon(icon, size: iconSize);
     void handlePressed() => _confirmDelete(
-          context,
-          title: title,
-          description: description,
-          onConfirm: onConfirm,
-        );
+      context,
+      title: title,
+      description: description,
+      onConfirm: onConfirm,
+    );
 
     if (filledTonal) {
       return IconButton.filledTonal(
@@ -2281,14 +2244,8 @@ class _DiscountAmountDialogState extends State<_DiscountAmountDialog> {
           const SizedBox(height: 12),
           SegmentedButton<_DiscountMode>(
             segments: const [
-              ButtonSegment(
-                value: _DiscountMode.fixed,
-                label: Text('Monto'),
-              ),
-              ButtonSegment(
-                value: _DiscountMode.percent,
-                label: Text('%'),
-              ),
+              ButtonSegment(value: _DiscountMode.fixed, label: Text('Monto')),
+              ButtonSegment(value: _DiscountMode.percent, label: Text('%')),
             ],
             selected: {_mode},
             onSelectionChanged: (value) {
@@ -2298,9 +2255,7 @@ class _DiscountAmountDialogState extends State<_DiscountAmountDialog> {
           const SizedBox(height: 12),
           TextField(
             controller: _controller,
-            keyboardType: const TextInputType.numberWithOptions(
-              decimal: true,
-            ),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [
               FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
             ],
@@ -2320,10 +2275,7 @@ class _DiscountAmountDialogState extends State<_DiscountAmountDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancelar'),
         ),
-        FilledButton(
-          onPressed: _submit,
-          child: const Text('Agregar'),
-        ),
+        FilledButton(onPressed: _submit, child: const Text('Agregar')),
       ],
     );
   }
@@ -2364,6 +2316,11 @@ class _BoundFieldState extends State<_BoundField> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (_DocEditScope.readOnlyOf(context)) return;
+        // Durante el tutorial el teclado no debe abrirse solo: tapa la guia.
+        if (ProviderScope.containerOf(context).read(tutorialProvider).step !=
+            null) {
+          return;
+        }
         _focusNode.requestFocus();
         Scrollable.ensureVisible(
           context,
@@ -2401,10 +2358,7 @@ class _BoundFieldState extends State<_BoundField> {
       inputFormatters: widget.inputFormatters,
       readOnly: readOnly,
       onChanged: readOnly ? null : widget.onChanged,
-      decoration: InputDecoration(
-        labelText: widget.label,
-        isDense: true,
-      ),
+      decoration: InputDecoration(labelText: widget.label, isDense: true),
     );
   }
 }
