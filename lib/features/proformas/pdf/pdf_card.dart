@@ -13,19 +13,15 @@ void setPdfIconsFont(pw.Font font) => _pdfIconsFont = font;
 enum PdfDrawnIcon { table, text, user, wallet, business }
 
 String _glyphFor(PdfDrawnIcon kind) => switch (kind) {
-      PdfDrawnIcon.table => PdfMaterialIcons.tableChart,
-      PdfDrawnIcon.text => PdfMaterialIcons.notes,
-      PdfDrawnIcon.user => PdfMaterialIcons.person,
-      PdfDrawnIcon.wallet => PdfMaterialIcons.wallet,
-      PdfDrawnIcon.business => PdfMaterialIcons.business,
-    };
+  PdfDrawnIcon.table => PdfMaterialIcons.tableChart,
+  PdfDrawnIcon.text => PdfMaterialIcons.notes,
+  PdfDrawnIcon.user => PdfMaterialIcons.person,
+  PdfDrawnIcon.wallet => PdfMaterialIcons.wallet,
+  PdfDrawnIcon.business => PdfMaterialIcons.business,
+};
 
 /// Icono Material Design con dimensiones estrictamente limitadas.
-pw.Widget pdfDrawnIcon(
-  PdfDrawnIcon kind, {
-  double size = 14,
-  PdfColor? color,
-}) {
+pw.Widget pdfDrawnIcon(PdfDrawnIcon kind, {double size = 14, PdfColor? color}) {
   final clamped = size.clamp(8.0, 40.0);
   final c = color ?? ProformaPdfTheme.accent;
   final font = _pdfIconsFont;
@@ -67,7 +63,27 @@ pw.Widget _fallbackDot(double size, PdfColor color) {
   );
 }
 
+/// Igual que [pdfBlockCard] pero como lista de widgets de primer nivel.
+///
+/// `MultiPage` solo puede cortar entre sus hijos directos. Un bloque devuelto
+/// como un único `Column` más alto que una página no se puede partir y el PDF
+/// falla (`PdfTooBigPageException`). Los bloques que pueden crecer (tablas,
+/// textos) deben usar esta versión.
+List<pw.Widget> pdfBlockParts({
+  required String title,
+  required List<pw.Widget> children,
+  PdfDrawnIcon? icon,
+}) {
+  return [
+    pdfBlockTitle(title, icon: icon),
+    pw.SizedBox(height: 10),
+    ...children,
+  ];
+}
+
 /// Bloque con título e icono (sin contorno).
+///
+/// Es un solo widget: úsalo solo para contenido acotado y corto.
 pw.Widget pdfBlockCard({
   required String title,
   required pw.Widget child,
@@ -99,19 +115,13 @@ pw.Widget pdfBlockTitle(String title, {PdfDrawnIcon? icon}) {
         pdfDrawnIcon(icon, size: 14),
         pw.SizedBox(width: 6),
       ],
-      pw.Expanded(
-        child: pw.Text(title, style: ProformaPdfTheme.heading()),
-      ),
+      pw.Expanded(child: pw.Text(title, style: ProformaPdfTheme.heading())),
     ],
   );
 }
 
 /// Chip compacto (código, badges de pago, etc.).
-pw.Widget pdfChip(
-  String text, {
-  PdfColor? background,
-  PdfColor? foreground,
-}) {
+pw.Widget pdfChip(String text, {PdfColor? background, PdfColor? foreground}) {
   return pw.Container(
     padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: pw.BoxDecoration(
@@ -149,10 +159,7 @@ pw.Widget pdfFramed({
 }
 
 /// Avatar circular: foto de usuario o placeholder Material person.
-pw.Widget pdfUserAvatar({
-  double size = 56,
-  pw.ImageProvider? photo,
-}) {
+pw.Widget pdfUserAvatar({double size = 56, pw.ImageProvider? photo}) {
   if (photo != null) {
     return pw.Container(
       width: size,
@@ -203,19 +210,19 @@ pw.Widget pdfPlaceholderBox({
     child: icon != null
         ? pdfDrawnIcon(icon, size: box * 0.42)
         : label.isEmpty
-            ? pw.Container(
-                width: box * 0.28,
-                height: box * 0.28,
-                decoration: pw.BoxDecoration(
-                  color: ProformaPdfTheme.accent,
-                  borderRadius: pw.BorderRadius.circular(3),
-                ),
-              )
-            : pw.Text(
-                label.length > 2 ? label.substring(0, 2) : label,
-                style: ProformaPdfTheme.heading().copyWith(
-                  color: ProformaPdfTheme.accent,
-                ),
-              ),
+        ? pw.Container(
+            width: box * 0.28,
+            height: box * 0.28,
+            decoration: pw.BoxDecoration(
+              color: ProformaPdfTheme.accent,
+              borderRadius: pw.BorderRadius.circular(3),
+            ),
+          )
+        : pw.Text(
+            label.length > 2 ? label.substring(0, 2) : label,
+            style: ProformaPdfTheme.heading().copyWith(
+              color: ProformaPdfTheme.accent,
+            ),
+          ),
   );
 }

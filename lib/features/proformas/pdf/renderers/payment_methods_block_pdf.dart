@@ -68,13 +68,13 @@ pw.Widget _methodCard(PaymentMethod method) {
 
 String _details(PaymentMethod method, PaymentMethodType type) {
   return switch (type) {
-    PaymentMethodType.yape || PaymentMethodType.plin =>
-      (method.phone ?? '').trim(),
+    PaymentMethodType.yape ||
+    PaymentMethodType.plin => (method.phone ?? '').trim(),
     PaymentMethodType.bankAccount => [
-        if ((method.accountNumber ?? '').trim().isNotEmpty)
-          'Cuenta ${method.accountNumber!.trim()}',
-        if ((method.interbankNumber ?? '').trim().isNotEmpty)
-          'CCI ${method.interbankNumber!.trim()}',
-      ].join(' | '),
+      if ((method.accountNumber ?? '').trim().isNotEmpty)
+        'Cuenta ${method.accountNumber!.trim()}',
+      if ((method.interbankNumber ?? '').trim().isNotEmpty)
+        'CCI ${method.interbankNumber!.trim()}',
+    ].join(' | '),
   };
 }

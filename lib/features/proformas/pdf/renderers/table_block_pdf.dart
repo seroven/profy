@@ -24,15 +24,19 @@ final _gridBorder = pw.TableBorder(
   top: const pw.BorderSide(color: ProformaPdfTheme.tableLine, width: 0.85),
   right: const pw.BorderSide(color: ProformaPdfTheme.tableLine, width: 0.85),
   bottom: const pw.BorderSide(color: ProformaPdfTheme.tableLine, width: 0.85),
-  horizontalInside:
-      const pw.BorderSide(color: ProformaPdfTheme.tableLine, width: 0.85),
-  verticalInside:
-      const pw.BorderSide(color: ProformaPdfTheme.tableLine, width: 0.85),
+  horizontalInside: const pw.BorderSide(
+    color: ProformaPdfTheme.tableLine,
+    width: 0.85,
+  ),
+  verticalInside: const pw.BorderSide(
+    color: ProformaPdfTheme.tableLine,
+    width: 0.85,
+  ),
 );
 
 enum _FinanceTone { nested, section, table }
 
-/// Bloque tabla como un solo widget: sin cortes artificiales ni contorno exterior.
+/// Bloque tabla sin contorno exterior, como lista de widgets de primer nivel.
 /// Conserva espaciado y sombreado para distinguir sección / subsección / tabla.
 List<pw.Widget> buildTableBlockPdf(
   ProformaTableBlock table, {
@@ -66,16 +70,9 @@ List<pw.Widget> buildTableBlockPdf(
     body.add(_financeOnlyGrid(tableFinance));
   }
 
-  return [
-    pdfBlockCard(
-      title: title,
-      icon: PdfDrawnIcon.table,
-      child: pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-        children: body,
-      ),
-    ),
-  ];
+  // Hijos sueltos: MultiPage corta entre secciones y las tablas se parten por
+  // filas. Un solo Column no se puede partir si supera una página.
+  return pdfBlockParts(title: title, icon: PdfDrawnIcon.table, children: body);
 }
 
 List<pw.Widget> _sectionContent(
@@ -86,11 +83,11 @@ List<pw.Widget> _sectionContent(
       ? 'Sección'
       : section.description.trim();
 
-  final out = <pw.Widget>[
-    _fullBanner(sectionTitle, ProformaPdfTheme.sectionBg),
-  ];
+  final out = <pw.Widget>[];
+  final sectionBanner = _fullBanner(sectionTitle, ProformaPdfTheme.sectionBg);
 
   if (section.usesSubsections) {
+    if (section.subsections.isEmpty) out.add(sectionBanner);
     for (var i = 0; i < section.subsections.length; i++) {
       final sub = section.subsections[i];
       final subTitle = sub.description.trim().isEmpty
@@ -98,9 +95,12 @@ List<pw.Widget> _sectionContent(
           : sub.description.trim();
 
       if (i > 0) out.add(pw.SizedBox(height: _subsectionGap));
-      out.add(_fullBanner(subTitle, ProformaPdfTheme.subsectionBg));
-      out.add(
-        _dataGrid(
+      out.addAll(
+        _headedGrid(
+          banners: [
+            if (i == 0) sectionBanner,
+            _fullBanner(subTitle, ProformaPdfTheme.subsectionBg),
+          ],
           items: sub.rows.whereType<ProformaItemRow>().toList(),
           finance: _financeRows(
             rows: sub.rows,
@@ -125,8 +125,9 @@ List<pw.Widget> _sectionContent(
       out.add(_financeOnlyGrid(sectionFinance));
     }
   } else {
-    out.add(
-      _dataGrid(
+    out.addAll(
+      _headedGrid(
+        banners: [sectionBanner],
         items: section.rows.whereType<ProformaItemRow>().toList(),
         finance: _financeRows(
           rows: section.rows,
@@ -148,10 +149,7 @@ pw.Widget _fullBanner(String text, PdfColor background) {
     padding: const pw.EdgeInsets.symmetric(vertical: 8, horizontal: 10),
     decoration: pw.BoxDecoration(
       color: background,
-      border: pw.Border.all(
-        color: ProformaPdfTheme.tableLine,
-        width: 0.85,
-      ),
+      border: pw.Border.all(color: ProformaPdfTheme.tableLine, width: 0.85),
     ),
     child: pw.Text(
       text,
@@ -163,17 +161,7 @@ pw.Widget _fullBanner(String text, PdfColor background) {
   );
 }
 
-pw.Widget _dataGrid({
-  required List<ProformaItemRow> items,
-  required List<pw.TableRow> finance,
-  required String moneyPrefix,
-}) {
-  final rows = <pw.TableRow>[
-    _columnHeaderRow(),
-    ..._itemRows(items, moneyPrefix: moneyPrefix),
-    ...finance,
-  ];
-
+pw.Widget _grid(List<pw.TableRow> rows) {
   return pw.Table(
     border: _gridBorder,
     columnWidths: _colWidths,
@@ -182,13 +170,38 @@ pw.Widget _dataGrid({
   );
 }
 
+/// Banner(s) + cabecera de columnas + primera fila, en un contenedor que NO se
+/// parte: si no caben al final de la página pasan juntos a la siguiente (nunca
+/// queda un banner huérfano). El resto de filas va en otra tabla que sí se
+/// parte entre páginas.
+List<pw.Widget> _headedGrid({
+  required List<pw.Widget> banners,
+  required List<ProformaItemRow> items,
+  required List<pw.TableRow> finance,
+  required String moneyPrefix,
+}) {
+  final body = <pw.TableRow>[
+    ..._itemRows(items, moneyPrefix: moneyPrefix),
+    ...finance,
+  ];
+
+  return [
+    _keepTogether(
+      pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: [
+          ...banners,
+          _grid([_columnHeaderRow(), body.first]),
+        ],
+      ),
+    ),
+    if (body.length > 1) _grid(body.skip(1).toList()),
+  ];
+}
+
+/// Filas de totales: pocas y juntas (no se parten).
 pw.Widget _financeOnlyGrid(List<pw.TableRow> finance) {
-  return pw.Table(
-    border: _gridBorder,
-    columnWidths: _colWidths,
-    defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
-    children: finance,
-  );
+  return _keepTogether(_grid(finance));
 }
 
 pw.TableRow _columnHeaderRow() {
@@ -249,10 +262,7 @@ List<pw.TableRow> _itemRows(
                 ? '—'
                 : items[i].description.trim(),
           ),
-          _cell(
-            pdfStripZeros(items[i].quantity),
-            align: pw.TextAlign.right,
-          ),
+          _cell(pdfStripZeros(items[i].quantity), align: pw.TextAlign.right),
           _cell(items[i].unit, align: pw.TextAlign.center),
           _cell(
             pdfFormatMoney(items[i].unitPrice, prefix: moneyPrefix),
@@ -307,8 +317,7 @@ List<pw.TableRow> _financeRows({
         ),
       );
     } else if (row is ProformaDiscountRow) {
-      final label =
-          row.label.trim().isEmpty ? 'Descuento' : row.label.trim();
+      final label = row.label.trim().isEmpty ? 'Descuento' : row.label.trim();
       result.add(
         _financeTableRow(
           label: label,
@@ -360,4 +369,21 @@ pw.Widget _cell(
   );
   if (background == null) return child;
   return pw.Container(color: background, child: child);
+}
+
+/// Ancho útil de la página A4 (595.27) menos los márgenes laterales (36 + 36).
+const double _contentWidth = 595.27 - 72;
+
+/// Envuelve [child] para que `MultiPage` lo trate como un bloque que no se
+/// parte: si no cabe al final de la página, pasa completo a la siguiente.
+///
+/// En `pdf` solo los `Flex` verticales, `Table`, `Text` con
+/// `TextOverflow.span`, etc. se pueden partir, y `Padding`/`Container`/
+/// `SizedBox` heredan esa capacidad de su hijo. Un `Row` horizontal nunca se
+/// parte; el `SizedBox` interior fija el ancho para no depender de `Expanded`.
+pw.Widget _keepTogether(pw.Widget child) {
+  return pw.Row(
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
+    children: [pw.SizedBox(width: _contentWidth, child: child)],
+  );
 }

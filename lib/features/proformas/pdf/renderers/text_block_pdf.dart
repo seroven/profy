@@ -10,7 +10,8 @@ import '../proforma_pdf_theme.dart';
 /// Ancho útil aproximado del contenido A4.
 const double _contentWidth = 480;
 
-/// Bloque de texto: un solo widget (sin partir para paginación).
+/// Bloque de texto como widgets de primer nivel (párrafos e imágenes sueltos)
+/// para que un texto largo pueda continuar en la página siguiente.
 Future<List<pw.Widget>> buildTextBlockPdf(ProformaTextBlock block) async {
   final title = (block.title ?? '').trim();
   final heading = title.isEmpty ? 'Texto' : title;
@@ -39,16 +40,11 @@ Future<List<pw.Widget>> buildTextBlockPdf(ProformaTextBlock block) async {
     }
   }
 
-  return [
-    pdfBlockCard(
-      title: heading,
-      icon: PdfDrawnIcon.text,
-      child: pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-        children: children,
-      ),
-    ),
-  ];
+  return pdfBlockParts(
+    title: heading,
+    icon: PdfDrawnIcon.text,
+    children: children,
+  );
 }
 
 List<pw.Widget> _mosaicRows(List<pw.MemoryImage> images) {
@@ -59,11 +55,7 @@ List<pw.Widget> _mosaicRows(List<pw.MemoryImage> images) {
 
   if (images.length == 1) {
     rows.add(
-      _mosaicTile(
-        images.first,
-        maxWidth: _contentWidth,
-        maxHeight: 220,
-      ),
+      _mosaicTile(images.first, maxWidth: _contentWidth, maxHeight: 220),
     );
     return rows;
   }
@@ -90,11 +82,7 @@ List<pw.Widget> _mosaicRows(List<pw.MemoryImage> images) {
       );
     } else {
       rows.add(
-        _mosaicTile(
-          images[i],
-          maxWidth: tileMaxW,
-          maxHeight: maxTileHeight,
-        ),
+        _mosaicTile(images[i], maxWidth: tileMaxW, maxHeight: maxTileHeight),
       );
     }
   }
@@ -161,20 +149,23 @@ List<pw.Widget> _contentParagraphs(String content) {
                   ),
                 ),
               ),
-              pw.Expanded(
-                child: pw.Text(text, style: ProformaPdfTheme.body()),
-              ),
+              pw.Expanded(child: pw.Text(text, style: ProformaPdfTheme.body())),
             ],
           ),
         ),
       );
     } else {
-      widgets.add(
-        pw.Padding(
-          padding: const pw.EdgeInsets.only(bottom: 3),
-          child: pw.Text(trimmed, style: ProformaPdfTheme.body()),
-        ),
-      );
+      // Text solo (sin Padding) y con TextOverflow.span: así puede continuar en la
+      // página siguiente. Un párrafo largo no rompe el PDF.
+      widgets
+        ..add(
+          pw.Text(
+            trimmed,
+            style: ProformaPdfTheme.body(),
+            overflow: pw.TextOverflow.span,
+          ),
+        )
+        ..add(pw.SizedBox(height: 3));
     }
   }
 

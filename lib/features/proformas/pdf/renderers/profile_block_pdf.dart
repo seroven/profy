@@ -36,8 +36,7 @@ Future<pw.Widget> buildProfileBlockPdf(UserDetail? detail) async {
   final meta = <(String, String)>[
     if ((detail.phone ?? '').trim().isNotEmpty)
       ('TELÉFONO', detail.phone!.trim()),
-    if ((detail.email ?? '').trim().isNotEmpty)
-      ('EMAIL', detail.email!.trim()),
+    if ((detail.email ?? '').trim().isNotEmpty) ('EMAIL', detail.email!.trim()),
     if ((detail.dni ?? '').trim().isNotEmpty) ('DNI', detail.dni!.trim()),
     if ((detail.ruc ?? '').trim().isNotEmpty) ('RUC', detail.ruc!.trim()),
   ];
@@ -97,9 +96,7 @@ pw.Widget _metaGrid(List<(String, String)> fields) {
           pw.Expanded(child: _field(left.$1, left.$2)),
           pw.SizedBox(width: 12),
           pw.Expanded(
-            child: right == null
-                ? pw.SizedBox()
-                : _field(right.$1, right.$2),
+            child: right == null ? pw.SizedBox() : _field(right.$1, right.$2),
           ),
         ],
       ),

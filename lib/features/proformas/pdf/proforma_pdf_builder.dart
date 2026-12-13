@@ -42,6 +42,9 @@ class ProformaPdfBuilder {
 
     doc.addPage(
       pw.MultiPage(
+        // Red de seguridad: el límite por defecto (20) es bajo para
+        // cotizaciones largas.
+        maxPages: 200,
         pageTheme: pw.PageTheme(
           pageFormat: PdfPageFormat.a4,
           margin: const pw.EdgeInsets.fromLTRB(36, 32, 36, 36),
@@ -191,30 +194,31 @@ class ProformaPdfBuilder {
   ) async {
     return switch (block) {
       final ProformaTableBlock table => buildTableBlockPdf(
-            table,
-            moneyPrefix:
-                AppCurrency.fromCode(context.proforma.currency).prefix,
-          ),
+        table,
+        moneyPrefix: AppCurrency.fromCode(context.proforma.currency).prefix,
+      ),
       final ProformaTextBlock text => await buildTextBlockPdf(text),
       final ProformaProfileBlock _ => [
-          await buildProfileBlockPdf(context.profile),
-        ],
+        await buildProfileBlockPdf(context.profile),
+      ],
       final ProformaPaymentMethodsBlock _ => [
-          buildPaymentMethodsBlockPdf(context.paymentMethods),
-        ],
+        buildPaymentMethodsBlockPdf(context.paymentMethods),
+      ],
     };
   }
 
   Future<_PdfFonts> _loadFonts() async {
-    final regular =
-        pw.Font.ttf(await rootBundle.load(ProformaPdfFonts.regular));
+    final regular = pw.Font.ttf(
+      await rootBundle.load(ProformaPdfFonts.regular),
+    );
     final bold = pw.Font.ttf(await rootBundle.load(ProformaPdfFonts.bold));
-    final italic =
-        pw.Font.ttf(await rootBundle.load(ProformaPdfFonts.italic));
-    final boldItalic =
-        pw.Font.ttf(await rootBundle.load(ProformaPdfFonts.boldItalic));
-    final icons =
-        pw.Font.ttf(await rootBundle.load(ProformaPdfFonts.materialIcons));
+    final italic = pw.Font.ttf(await rootBundle.load(ProformaPdfFonts.italic));
+    final boldItalic = pw.Font.ttf(
+      await rootBundle.load(ProformaPdfFonts.boldItalic),
+    );
+    final icons = pw.Font.ttf(
+      await rootBundle.load(ProformaPdfFonts.materialIcons),
+    );
     return _PdfFonts(
       regular: regular,
       bold: bold,
