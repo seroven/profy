@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter/material.dart';
@@ -102,7 +103,7 @@ class ProformaTableBuilder extends StatelessWidget {
     this.readOnly = false,
     this.textImageFolder = 'proforma_text',
     this.addBlockKey,
-    this.firstItemKey,
+    this.firstTableKey,
   });
 
   final ProformaDocument document;
@@ -115,7 +116,7 @@ class ProformaTableBuilder extends StatelessWidget {
 
   /// Targets opcionales del tutorial guiado.
   final GlobalKey? addBlockKey;
-  final GlobalKey? firstItemKey;
+  final GlobalKey? firstTableKey;
 
   List<ProformaBlock> get _blocks => List<ProformaBlock>.from(document.blocks);
 
@@ -311,7 +312,7 @@ class ProformaTableBuilder extends StatelessWidget {
         reorderHandle: reorderHandle,
         onChanged: _replaceBlock,
         onRemove: () => _removeBlock(table.id),
-        itemKey: block.id == _firstTableId ? firstItemKey : null,
+        tableKey: block.id == _firstTableId ? firstTableKey : null,
       ),
       final ProformaTextBlock text => _TextBlockEditor(
         block: text,
@@ -1009,7 +1010,7 @@ class _TableBlock extends StatelessWidget {
     required this.onChanged,
     required this.onRemove,
     required this.reorderHandle,
-    this.itemKey,
+    this.tableKey,
   });
 
   final ProformaTableBlock table;
@@ -1018,8 +1019,8 @@ class _TableBlock extends StatelessWidget {
   final VoidCallback onRemove;
   final Widget reorderHandle;
 
-  /// Key del tutorial para el botón «Agregar ítem» de la primera sección.
-  final GlobalKey? itemKey;
+  /// Key del tutorial para resaltar la primera tabla completa.
+  final GlobalKey? tableKey;
 
   void _updateSection(ProformaSection section) {
     onChanged(
@@ -1129,6 +1130,7 @@ class _TableBlock extends StatelessWidget {
     final actions = _actions();
 
     return AcrylicSurface(
+      key: tableKey,
       padding: const EdgeInsets.all(16),
       child: _CollapseHost(
         key: ValueKey('table_${table.id}'),
@@ -1172,9 +1174,6 @@ class _TableBlock extends StatelessWidget {
                 _SectionBlock(
                   section: section,
                   defaultUnit: defaultUnit,
-                  addItemKey: section.id == table.sections.first.id
-                      ? itemKey
-                      : null,
                   onChanged: _updateSection,
                   onRemove: () => _removeSection(section.id),
                 ),
@@ -1207,12 +1206,10 @@ class _SectionBlock extends StatelessWidget {
     required this.defaultUnit,
     required this.onChanged,
     required this.onRemove,
-    this.addItemKey,
   });
 
   final ProformaSection section;
   final MeasureUnit defaultUnit;
-  final GlobalKey? addItemKey;
   final ValueChanged<ProformaSection> onChanged;
   final VoidCallback onRemove;
 
@@ -1455,7 +1452,6 @@ class _SectionBlock extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: _AddTextButton(
-                  key: addItemKey,
                   label: 'Agregar ítem',
                   onPressed: _addItem,
                 ),
@@ -1717,11 +1713,7 @@ List<Widget> _financeOnlyRows({
 
 /// Botón de texto claro para agregar contenido («Agregar ítem», etc.).
 class _AddTextButton extends StatelessWidget {
-  const _AddTextButton({
-    super.key,
-    required this.label,
-    required this.onPressed,
-  });
+  const _AddTextButton({required this.label, required this.onPressed});
 
   final String label;
   final VoidCallback onPressed;
@@ -1939,14 +1931,6 @@ class _ItemEditSheetState extends State<_ItemEditSheet> {
     _set(_item.copyWith(quantity: next));
   }
 
-  /// Durante el paso «Llena el ítem» la hoja deja libre la parte de arriba
-  /// para que la tarjeta guía no tape los campos.
-  BoxConstraints? _tutorialLimit(double available, TutorialStep? step) {
-    if (step != TutorialStep.fillItem) return null;
-    final height = available - 120;
-    return BoxConstraints(maxHeight: height < 280 ? 280 : height);
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1957,18 +1941,15 @@ class _ItemEditSheetState extends State<_ItemEditSheet> {
     const numberKeyboard = TextInputType.numberWithOptions(decimal: true);
 
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Consumer(
-        builder: (context, ref, child) => LayoutBuilder(
-          builder: (context, box) => Container(
-            key: OnboardingKeys.itemSheet,
-            constraints: _tutorialLimit(
-              box.maxHeight,
-              ref.watch(tutorialProvider).step,
-            ),
-            child: child,
-          ),
+      // Respeta el teclado y, sin teclado, la barra de navegación del sistema.
+      padding: EdgeInsets.only(
+        bottom: math.max(
+          MediaQuery.viewInsetsOf(context).bottom,
+          MediaQuery.viewPaddingOf(context).bottom,
         ),
+      ),
+      child: Container(
+        key: OnboardingKeys.itemSheet,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

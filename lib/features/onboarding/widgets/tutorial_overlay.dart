@@ -184,15 +184,14 @@ class _TutorialOverlayState extends ConsumerState<TutorialOverlay>
         step.layout == TutorialLayout.spotlight &&
         hole != null &&
         math.max(hole.top - top, bottom - hole.bottom) < fullCardHeight;
-    final compact = media.viewInsets.bottom > 0 || noRoom;
+    final compact = noRoom;
+    // Con el teclado abierto la tarjeta se oculta para no tapar lo que se escribe.
+    final keyboardOpen = media.viewInsets.bottom > 0;
 
     final card = _TutorialCard(
       step: step,
       ready: state.ready,
       compact: compact,
-      tight:
-          media.viewInsets.bottom > 0 &&
-          ((bottom - top) < 420 || step == TutorialStep.fillItem),
       confirmExit: _confirmExit,
       pulse: _pulse,
       arrow: step.layout == TutorialLayout.spotlight && hole != null
@@ -259,7 +258,7 @@ class _TutorialOverlayState extends ConsumerState<TutorialOverlay>
           ),
         );
       }
-    } else {
+    } else if (!keyboardOpen) {
       children.add(
         CustomSingleChildLayout(
           delegate: _CardLayout(
@@ -457,7 +456,6 @@ class _TutorialCard extends StatelessWidget {
     required this.step,
     required this.ready,
     required this.compact,
-    required this.tight,
     required this.confirmExit,
     required this.pulse,
     required this.arrow,
@@ -471,7 +469,6 @@ class _TutorialCard extends StatelessWidget {
   final TutorialStep step;
   final bool ready;
   final bool compact;
-  final bool tight;
   final bool confirmExit;
   final double pulse;
   final _ArrowSpec? arrow;
@@ -602,7 +599,8 @@ class _TutorialCard extends StatelessWidget {
             ),
           ),
         ],
-        if (!tight) ...[SizedBox(height: compact ? 8 : 14), text],
+        SizedBox(height: compact ? 8 : 14),
+        text,
         SizedBox(height: compact ? 10 : 16),
         if (step.primaryLabel != null)
           ..._buttons(context)

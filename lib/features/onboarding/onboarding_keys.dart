@@ -12,7 +12,7 @@ abstract final class OnboardingKeys {
   static final clientField = GlobalKey(debugLabel: 'tutorial.clientField');
   static final addBlock = GlobalKey(debugLabel: 'tutorial.addBlock');
   static final blockTable = GlobalKey(debugLabel: 'tutorial.blockTable');
-  static final addItem = GlobalKey(debugLabel: 'tutorial.addItem');
+  static final firstTable = GlobalKey(debugLabel: 'tutorial.firstTable');
   static final itemSheet = GlobalKey(debugLabel: 'tutorial.itemSheet');
   static final editorDone = GlobalKey(debugLabel: 'tutorial.editorDone');
 }

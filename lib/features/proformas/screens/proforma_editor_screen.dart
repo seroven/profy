@@ -470,7 +470,7 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
                   readOnly: _status == ProformaStatus.finished,
                   onChanged: _onDocumentChanged,
                   addBlockKey: OnboardingKeys.addBlock,
-                  firstItemKey: OnboardingKeys.addItem,
+                  firstTableKey: OnboardingKeys.firstTable,
                 )
               else
                 const AppLoadingPanel(message: 'Cargando documento…'),

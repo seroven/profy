@@ -117,7 +117,7 @@ enum TutorialStep {
     title: 'Agrega tu primer ítem',
     body:
         'Un ítem es un trabajo o material que cobras. '
-        'Toca el botón Agregar ítem.',
+        'Dentro de la tabla, toca el botón Agregar ítem.',
     advanceOn: TutorialEvent.itemSheetOpened,
   ),
   fillItem(
@@ -196,7 +196,7 @@ enum TutorialStep {
     client => OnboardingKeys.clientField,
     addBlock => OnboardingKeys.addBlock,
     chooseTable => OnboardingKeys.blockTable,
-    addItem => OnboardingKeys.addItem,
+    addItem => OnboardingKeys.firstTable,
     fillItem => OnboardingKeys.itemSheet,
     finish => OnboardingKeys.editorDone,
     _ => null,
