@@ -1286,15 +1286,6 @@ class _SectionBlock extends StatelessWidget {
     _setRows(ProformaTotals.insertItem(section.rows, item));
   }
 
-  void _addSubsection() {
-    if (section.usesItems) return;
-    final subsection = ProformaSubsection.create();
-    _PendingFieldFocus.request('sub_desc_${subsection.id}');
-    onChanged(
-      section.copyWith(subsections: [...section.subsections, subsection]),
-    );
-  }
-
   void _addSum() {
     if (!ProformaTotals.canAddSum(section.rows)) return;
     final isChain = ProformaTotals.hasAnySum(section.rows);
@@ -1332,13 +1323,6 @@ class _SectionBlock extends StatelessWidget {
     final actions = <_AddAction>[];
 
     if (section.usesSubsections) {
-      actions.add(
-        const _AddAction(
-          id: 'subsection',
-          label: 'Subsección',
-          icon: Icons.subdirectory_arrow_right_rounded,
-        ),
-      );
       if ((hasScopeItems || ProformaTotals.hasAnySum(section.rows)) &&
           ProformaTotals.canAddSum(section.rows)) {
         actions.add(
@@ -1366,24 +1350,6 @@ class _SectionBlock extends StatelessWidget {
     actions.add(
       const _AddAction(id: 'item', label: 'Ítem', icon: Icons.notes_rounded),
     );
-    if (section.isEmpty) {
-      actions.add(
-        const _AddAction(
-          id: 'subsection',
-          label: 'Subsección',
-          icon: Icons.account_tree_outlined,
-        ),
-      );
-    }
-    if (section.usesItems) {
-      actions.add(
-        const _AddAction(
-          id: 'wrap',
-          label: 'Englobar en subsección',
-          icon: Icons.wrap_text_rounded,
-        ),
-      );
-    }
     if (hasScopeItems && ProformaTotals.canAddSum(section.rows)) {
       actions.add(
         _AddAction(
@@ -1418,10 +1384,6 @@ class _SectionBlock extends StatelessWidget {
         );
       case 'item':
         _addItem();
-      case 'subsection':
-        _addSubsection();
-      case 'wrap':
-        onChanged(section.wrapItemsInSubsection());
       case 'sum':
         _addSum();
       case 'discount':
