@@ -470,7 +470,7 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
                   readOnly: _status == ProformaStatus.finished,
                   onChanged: _onDocumentChanged,
                   addBlockKey: OnboardingKeys.addBlock,
-                  firstTablePlusKey: OnboardingKeys.tablePlus,
+                  firstItemKey: OnboardingKeys.addItem,
                 )
               else
                 const AppLoadingPanel(message: 'Cargando documento…'),
@@ -546,4 +546,3 @@ class _CompanyLogo extends StatelessWidget {
     );
   }
 }
-

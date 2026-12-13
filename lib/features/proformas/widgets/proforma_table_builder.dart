@@ -31,9 +31,6 @@ const double _metaHeaderHeight = 40;
 /// Espacio entre cabecera (chip) e input con label flotante.
 const double _headerToFieldGap = 6;
 
-/// Espacio entre inputs.
-const double _fieldGap = 6;
-
 /// Campo (`ValueKey`) que debe recibir foco tras crear un bloque/fila.
 class _PendingFieldFocus {
   static String? _fieldId;
@@ -43,6 +40,19 @@ class _PendingFieldFocus {
   static bool take(String fieldId) {
     if (_fieldId != fieldId) return false;
     _fieldId = null;
+    return true;
+  }
+}
+
+/// Ítem recién creado cuya hoja de edición debe abrirse sola.
+class _PendingItemSheet {
+  static String? _itemId;
+
+  static void request(String itemId) => _itemId = itemId;
+
+  static bool take(String itemId) {
+    if (_itemId != itemId) return false;
+    _itemId = null;
     return true;
   }
 }
@@ -92,7 +102,7 @@ class ProformaTableBuilder extends StatelessWidget {
     this.readOnly = false,
     this.textImageFolder = 'proforma_text',
     this.addBlockKey,
-    this.firstTablePlusKey,
+    this.firstItemKey,
   });
 
   final ProformaDocument document;
@@ -105,7 +115,7 @@ class ProformaTableBuilder extends StatelessWidget {
 
   /// Targets opcionales del tutorial guiado.
   final GlobalKey? addBlockKey;
-  final GlobalKey? firstTablePlusKey;
+  final GlobalKey? firstItemKey;
 
   List<ProformaBlock> get _blocks => List<ProformaBlock>.from(document.blocks);
 
@@ -301,7 +311,7 @@ class ProformaTableBuilder extends StatelessWidget {
         reorderHandle: reorderHandle,
         onChanged: _replaceBlock,
         onRemove: () => _removeBlock(table.id),
-        plusKey: block.id == _firstTableId ? firstTablePlusKey : null,
+        itemKey: block.id == _firstTableId ? firstItemKey : null,
       ),
       final ProformaTextBlock text => _TextBlockEditor(
         block: text,
@@ -999,7 +1009,7 @@ class _TableBlock extends StatelessWidget {
     required this.onChanged,
     required this.onRemove,
     required this.reorderHandle,
-    this.plusKey,
+    this.itemKey,
   });
 
   final ProformaTableBlock table;
@@ -1007,7 +1017,9 @@ class _TableBlock extends StatelessWidget {
   final ValueChanged<ProformaBlock> onChanged;
   final VoidCallback onRemove;
   final Widget reorderHandle;
-  final GlobalKey? plusKey;
+
+  /// Key del tutorial para el botón «Agregar ítem» de la primera sección.
+  final GlobalKey? itemKey;
 
   void _updateSection(ProformaSection section) {
     onChanged(
@@ -1071,7 +1083,6 @@ class _TableBlock extends StatelessWidget {
         id: 'section',
         label: 'Sección',
         icon: Icons.view_agenda_outlined,
-        tutorialKey: OnboardingKeys.tableSection,
       ),
     ];
 
@@ -1110,14 +1121,10 @@ class _TableBlock extends StatelessWidget {
       case 'discount':
         await _addDiscount(context);
     }
-    if (id == 'section' && context.mounted) {
-      TutorialEvents.notify(context, TutorialEvent.sectionAdded);
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final title = table.name.trim().isEmpty ? 'Sin nombre' : table.name.trim();
     final actions = _actions();
 
@@ -1134,14 +1141,9 @@ class _TableBlock extends StatelessWidget {
             onToggle: toggle,
             trailing: [
               _AddMenuButton(
-                key: plusKey,
                 tooltip: 'Agregar en tabla',
                 items: actions,
                 onSelected: (id) => _onAction(context, id),
-                onOpened: () => TutorialEvents.notify(
-                  context,
-                  TutorialEvent.tableMenuOpened,
-                ),
               ),
               reorderHandle,
               _DocDeleteButton(
@@ -1170,8 +1172,18 @@ class _TableBlock extends StatelessWidget {
                 _SectionBlock(
                   section: section,
                   defaultUnit: defaultUnit,
+                  addItemKey: section.id == table.sections.first.id
+                      ? itemKey
+                      : null,
                   onChanged: _updateSection,
                   onRemove: () => _removeSection(section.id),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (!_DocEditScope.readOnlyOf(context)) ...[
+                _AddTextButton(
+                  label: 'Agregar sección',
+                  onPressed: _addSection,
                 ),
                 const SizedBox(height: 12),
               ],
@@ -1181,13 +1193,6 @@ class _TableBlock extends StatelessWidget {
                 onRowsChanged: _setRows,
                 indent: 0,
               ),
-              if (table.sections.isEmpty && !_DocEditScope.readOnlyOf(context))
-                Text(
-                  'Agrega una sección con el botón +',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
-                  ),
-                ),
             ],
           ),
         ),
@@ -1202,10 +1207,12 @@ class _SectionBlock extends StatelessWidget {
     required this.defaultUnit,
     required this.onChanged,
     required this.onRemove,
+    this.addItemKey,
   });
 
   final ProformaSection section;
   final MeasureUnit defaultUnit;
+  final GlobalKey? addItemKey;
   final ValueChanged<ProformaSection> onChanged;
   final VoidCallback onRemove;
 
@@ -1216,7 +1223,7 @@ class _SectionBlock extends StatelessWidget {
   void _addItem() {
     if (section.usesSubsections) return;
     final item = ProformaItemRow.create(defaultUnit: defaultUnit.code);
-    _PendingFieldFocus.request('item_desc_${item.id}');
+    _PendingItemSheet.request(item.id);
     _setRows(ProformaTotals.insertItem(section.rows, item));
   }
 
@@ -1356,7 +1363,6 @@ class _SectionBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final title = section.description.trim().isEmpty
         ? 'Sin descripción'
         : section.description.trim();
@@ -1368,6 +1374,7 @@ class _SectionBlock extends StatelessWidget {
         return _BlockHeader(
           chip: const _TypeChip(label: 'Sección', tone: _ChipTone.section),
           title: title,
+          amount: _money(ProformaTotals.sectionRollupTotal(section)),
           expanded: expanded,
           onToggle: toggle,
           trailing: [
@@ -1440,17 +1447,17 @@ class _SectionBlock extends StatelessWidget {
                 section: section,
                 defaultUnit: defaultUnit,
                 onRowsChanged: _setRows,
+                onAddAnother: _addItem,
                 indent: _indentStep,
               ),
             ],
-            if (actions.isEmpty && !_DocEditScope.readOnlyOf(context))
+            if (!section.usesSubsections && !_DocEditScope.readOnlyOf(context))
               Padding(
                 padding: const EdgeInsets.only(top: 10),
-                child: Text(
-                  'Agrega un ítem o una subsección con el botón +',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
-                  ),
+                child: _AddTextButton(
+                  key: addItemKey,
+                  label: 'Agregar ítem',
+                  onPressed: _addItem,
                 ),
               ),
           ],
@@ -1481,7 +1488,7 @@ class _SubsectionBlock extends StatelessWidget {
 
   void _addItem() {
     final item = ProformaItemRow.create(defaultUnit: defaultUnit.code);
-    _PendingFieldFocus.request('item_desc_${item.id}');
+    _PendingItemSheet.request(item.id);
     _setRows(ProformaTotals.insertItem(subsection.rows, item));
   }
 
@@ -1570,6 +1577,12 @@ class _SubsectionBlock extends StatelessWidget {
               tone: _ChipTone.subsection,
             ),
             title: title,
+            amount: _money(
+              ProformaTotals.subsectionRollupTotal(
+                section: section,
+                subsection: subsection,
+              ),
+            ),
             expanded: expanded,
             onToggle: toggle,
             trailing: [
@@ -1607,8 +1620,17 @@ class _SubsectionBlock extends StatelessWidget {
                 subsection: subsection,
                 defaultUnit: defaultUnit,
                 onRowsChanged: _setRows,
+                onAddAnother: _addItem,
                 indent: _indentStep,
               ),
+              if (!_DocEditScope.readOnlyOf(context))
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: _AddTextButton(
+                    label: 'Agregar ítem',
+                    onPressed: _addItem,
+                  ),
+                ),
             ],
           ),
         ),
@@ -1622,6 +1644,7 @@ List<Widget> _contentRows({
   required ProformaSection section,
   required MeasureUnit defaultUnit,
   required ValueChanged<List<ProformaTableRow>> onRowsChanged,
+  required VoidCallback onAddAnother,
   required double indent,
   ProformaSubsection? subsection,
 }) {
@@ -1630,8 +1653,10 @@ List<Widget> _contentRows({
       const SizedBox(height: 7),
       if (row is ProformaItemRow)
         _ItemRow(
+          key: ValueKey('item_${row.id}'),
           item: row,
           indent: indent,
+          onAddAnother: onAddAnother,
           onChanged: (updated) {
             onRowsChanged([
               for (final item in rows)
@@ -1690,113 +1715,468 @@ List<Widget> _financeOnlyRows({
   ];
 }
 
-class _ItemRow extends StatelessWidget {
+/// Botón de texto claro para agregar contenido («Agregar ítem», etc.).
+class _AddTextButton extends StatelessWidget {
+  const _AddTextButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: const Icon(Icons.add_rounded),
+      label: Text(label),
+      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+    );
+  }
+}
+
+/// Fila compacta de un ítem: descripción, cuenta y total. Al tocarla se abre
+/// la hoja de edición.
+class _ItemRow extends StatefulWidget {
   const _ItemRow({
+    super.key,
     required this.item,
     required this.onChanged,
     required this.onRemove,
+    required this.onAddAnother,
     this.indent = 0,
   });
 
   final ProformaItemRow item;
   final ValueChanged<ProformaItemRow> onChanged;
   final VoidCallback onRemove;
+
+  /// Crea otro ítem en la misma lista («Agregar y seguir»).
+  final VoidCallback onAddAnother;
   final double indent;
+
+  @override
+  State<_ItemRow> createState() => _ItemRowState();
+}
+
+class _ItemRowState extends State<_ItemRow> {
+  @override
+  void initState() {
+    super.initState();
+    if (_PendingItemSheet.take(widget.item.id)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _DocEditScope.readOnlyOf(context)) return;
+        _openSheet();
+      });
+    }
+  }
+
+  Future<void> _openSheet() async {
+    final tutorial = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(tutorialProvider.notifier);
+    final addAnother = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _ItemEditSheet(
+        item: widget.item,
+        // Siempre la versión más reciente de los callbacks del padre.
+        onChanged: (updated) => widget.onChanged(updated),
+        onRemove: () => widget.onRemove(),
+      ),
+    );
+    tutorial.notify(TutorialEvent.itemSheetClosed);
+    if (addAnother == true && mounted) widget.onAddAnother();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final item = widget.item;
+    final readOnly = _DocEditScope.readOnlyOf(context);
+    final hasDescription = item.description.trim().isNotEmpty;
+    final muted = colorScheme.onSurface.withValues(alpha: 0.6);
 
     return Padding(
-      padding: EdgeInsets.only(left: indent),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _MetaHeader(
-            children: [
-              const _TypeChip(label: 'Ítem', tone: _ChipTone.item),
-              const Spacer(),
-              Text(
-                'Total ${_money(item.total)}',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              _DocDeleteButton(
-                tooltip: 'Eliminar ítem',
-                title: 'Eliminar ítem',
-                description: 'Se eliminará este ítem de la lista.',
-                onConfirm: onRemove,
-                icon: Icons.close_rounded,
-                iconSize: 20,
-              ),
-            ],
-          ),
-          const SizedBox(height: _headerToFieldGap),
-          _BoundField(
-            key: ValueKey('item_desc_${item.id}'),
-            label: 'Descripción',
-            initialValue: item.description,
-            onChanged: (value) => onChanged(item.copyWith(description: value)),
-          ),
-          const SizedBox(height: _fieldGap),
-          Row(
-            children: [
-              Expanded(
-                child: _BoundField(
-                  key: ValueKey('item_qty_${item.id}'),
-                  label: 'Cantidad',
-                  initialValue: _stripTrailingZeros(item.quantity),
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+      padding: EdgeInsets.only(left: widget.indent),
+      child: Material(
+        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: readOnly ? null : _openSheet,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        hasDescription
+                            ? item.description.trim()
+                            : 'Sin descripción',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: hasDescription ? null : muted,
+                          fontStyle: hasDescription ? null : FontStyle.italic,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${_stripTrailingZeros(item.quantity)} ${item.unit} × '
+                        '${_money(item.unitPrice)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: muted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
                   ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                  ],
-                  onChanged: (value) {
-                    final parsed = double.tryParse(value.replaceAll(',', '.'));
-                    if (parsed == null) return;
-                    onChanged(item.copyWith(quantity: parsed));
-                  },
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _BoundField(
-                  key: ValueKey('item_price_${item.id}'),
-                  label: 'P. unitario',
-                  initialValue: _stripTrailingZeros(item.unitPrice),
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+                const SizedBox(width: 12),
+                Text(
+                  _money(item.total),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                ),
+                if (!readOnly) ...[
+                  const SizedBox(width: 8),
+                  Icon(Icons.edit_outlined, size: 18, color: muted),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Hoja inferior para crear o editar un ítem con campos grandes y el total en
+/// vivo. Los cambios se guardan al escribir; no hay botón de "guardar".
+class _ItemEditSheet extends StatefulWidget {
+  const _ItemEditSheet({
+    required this.item,
+    required this.onChanged,
+    required this.onRemove,
+  });
+
+  final ProformaItemRow item;
+  final ValueChanged<ProformaItemRow> onChanged;
+  final VoidCallback onRemove;
+
+  @override
+  State<_ItemEditSheet> createState() => _ItemEditSheetState();
+}
+
+class _ItemEditSheetState extends State<_ItemEditSheet> {
+  late ProformaItemRow _item = widget.item;
+  late final TextEditingController _description = TextEditingController(
+    text: _item.description,
+  );
+  late final TextEditingController _quantity = TextEditingController(
+    text: _stripTrailingZeros(_item.quantity),
+  );
+  late final TextEditingController _price = TextEditingController(
+    text: _item.unitPrice == 0 ? '' : _stripTrailingZeros(_item.unitPrice),
+  );
+  final FocusNode _descriptionFocus = FocusNode();
+  late final bool _autofocus;
+
+  @override
+  void initState() {
+    super.initState();
+    // Con el tutorial activo el teclado no se abre solo: taparía la guía.
+    final tutorialActive =
+        ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(tutorialProvider).step !=
+        null;
+    _autofocus = _item.description.isEmpty && !tutorialActive;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_autofocus) _descriptionFocus.requestFocus();
+      TutorialEvents.notify(context, TutorialEvent.itemSheetOpened);
+    });
+  }
+
+  @override
+  void dispose() {
+    _descriptionFocus.dispose();
+    _description.dispose();
+    _quantity.dispose();
+    _price.dispose();
+    super.dispose();
+  }
+
+  void _set(ProformaItemRow next) {
+    setState(() => _item = next);
+    widget.onChanged(next);
+  }
+
+  double? _parse(String value) {
+    final text = value.trim().replaceAll(',', '.');
+    if (text.isEmpty) return 0;
+    return double.tryParse(text);
+  }
+
+  void _step(double delta) {
+    final next = (_item.quantity + delta).clamp(0, 1000000000).toDouble();
+    _quantity.text = _stripTrailingZeros(next);
+    _set(_item.copyWith(quantity: next));
+  }
+
+  /// Durante el paso «Llena el ítem» la hoja deja libre la parte de arriba
+  /// para que la tarjeta guía no tape los campos.
+  BoxConstraints? _tutorialLimit(double available, TutorialStep? step) {
+    if (step != TutorialStep.fillItem) return null;
+    final height = available - 120;
+    return BoxConstraints(maxHeight: height < 280 ? 280 : height);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final numberFormatters = [
+      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+    ];
+    const numberKeyboard = TextInputType.numberWithOptions(decimal: true);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Consumer(
+        builder: (context, ref, child) => LayoutBuilder(
+          builder: (context, box) => Container(
+            key: OnboardingKeys.itemSheet,
+            constraints: _tutorialLimit(
+              box.maxHeight,
+              ref.watch(tutorialProvider).step,
+            ),
+            child: child,
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Datos del ítem',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        _DocDeleteButton(
+                          tooltip: 'Eliminar ítem',
+                          title: 'Eliminar ítem',
+                          description: 'Se eliminará este ítem de la lista.',
+                          onConfirm: () {
+                            Navigator.of(context).pop(false);
+                            widget.onRemove();
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    TextField(
+                      controller: _description,
+                      focusNode: _descriptionFocus,
+                      textCapitalization: TextCapitalization.sentences,
+                      textInputAction: TextInputAction.next,
+                      style: theme.textTheme.titleMedium,
+                      decoration: const InputDecoration(
+                        labelText: '¿Qué trabajo es?',
+                      ),
+                      onChanged: (value) =>
+                          _set(_item.copyWith(description: value)),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        _StepperButton(
+                          icon: Icons.remove_rounded,
+                          tooltip: 'Menos',
+                          onPressed: () => _step(-1),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: _quantity,
+                            keyboardType: numberKeyboard,
+                            inputFormatters: numberFormatters,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                            decoration: const InputDecoration(
+                              labelText: 'Cantidad',
+                            ),
+                            onChanged: (value) {
+                              final parsed = _parse(value);
+                              if (parsed == null) return;
+                              _set(_item.copyWith(quantity: parsed));
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        _StepperButton(
+                          icon: Icons.add_rounded,
+                          tooltip: 'Más',
+                          onPressed: () => _step(1),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        for (final unit in MeasureUnit.values)
+                          ChoiceChip(
+                            label: Text(unit.code),
+                            selected: _item.unit == unit.code,
+                            onSelected: (_) =>
+                                _set(_item.copyWith(unit: unit.code)),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _price,
+                      keyboardType: numberKeyboard,
+                      inputFormatters: numberFormatters,
+                      style: theme.textTheme.titleMedium,
+                      decoration: InputDecoration(
+                        labelText: 'Precio por ${_item.unit}',
+                        hintText: '0.00',
+                      ),
+                      onChanged: (value) {
+                        final parsed = _parse(value);
+                        if (parsed == null) return;
+                        _set(_item.copyWith(unitPrice: parsed));
+                      },
+                    ),
                   ],
-                  onChanged: (value) {
-                    final parsed = double.tryParse(value.replaceAll(',', '.'));
-                    if (parsed == null) return;
-                    onChanged(item.copyWith(unitPrice: parsed));
-                  },
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: _fieldGap),
-          Wrap(
-            spacing: 6,
-            children: [
-              for (final unit in MeasureUnit.values)
-                ChoiceChip(
-                  label: Text(unit.code),
-                  selected: item.unit == unit.code,
-                  visualDensity: VisualDensity.compact,
-                  onSelected: _DocEditScope.readOnlyOf(context)
-                      ? null
-                      : (_) => onChanged(item.copyWith(unit: unit.code)),
-                ),
-            ],
-          ),
-        ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerHighest.withValues(
+                        alpha: 0.6,
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${_stripTrailingZeros(_item.quantity)} ${_item.unit}'
+                            ' × ${_money(_item.unitPrice)}',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: colorScheme.onSurface.withValues(
+                                alpha: 0.7,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Text(
+                          _money(_item.total),
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.of(context).pop(true),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52),
+                          ),
+                          child: const Text('Agregar y seguir'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () => Navigator.of(context).pop(false),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52),
+                          ),
+                          child: const Text('Listo'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StepperButton extends StatelessWidget {
+  const _StepperButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton.filledTonal(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon),
+      style: IconButton.styleFrom(
+        minimumSize: const Size(52, 52),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
     );
   }
@@ -1988,6 +2368,7 @@ class _BlockHeader extends StatelessWidget {
     required this.title,
     required this.expanded,
     required this.onToggle,
+    this.amount,
     this.trailing = const [],
   });
 
@@ -1995,6 +2376,9 @@ class _BlockHeader extends StatelessWidget {
   final String title;
   final bool expanded;
   final VoidCallback onToggle;
+
+  /// Subtotal opcional que se muestra a la derecha del título.
+  final String? amount;
   final List<Widget> trailing;
 
   @override
@@ -2028,6 +2412,15 @@ class _BlockHeader extends StatelessWidget {
             ),
           ),
         ),
+        if (amount != null) ...[
+          const SizedBox(width: 6),
+          Text(
+            amount!,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
         ...trailing,
       ],
     );
@@ -2090,21 +2483,17 @@ class _AddAction {
 
 class _AddMenuButton extends StatelessWidget {
   const _AddMenuButton({
-    super.key,
     required this.items,
     required this.onSelected,
     required this.tooltip,
-    this.onOpened,
   });
 
   final List<_AddAction> items;
   final ValueChanged<String> onSelected;
   final String tooltip;
-  final VoidCallback? onOpened;
 
   Future<void> _open(BuildContext context) async {
     if (items.isEmpty) return;
-    onOpened?.call();
     final selected = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -2287,15 +2676,11 @@ class _BoundField extends StatefulWidget {
     required this.label,
     required this.initialValue,
     required this.onChanged,
-    this.keyboardType,
-    this.inputFormatters,
   });
 
   final String label;
   final String initialValue;
   final ValueChanged<String> onChanged;
-  final TextInputType? keyboardType;
-  final List<TextInputFormatter>? inputFormatters;
 
   @override
   State<_BoundField> createState() => _BoundFieldState();
@@ -2354,8 +2739,6 @@ class _BoundFieldState extends State<_BoundField> {
     return TextFormField(
       controller: _controller,
       focusNode: _focusNode,
-      keyboardType: widget.keyboardType,
-      inputFormatters: widget.inputFormatters,
       readOnly: readOnly,
       onChanged: readOnly ? null : widget.onChanged,
       decoration: InputDecoration(labelText: widget.label, isDense: true),

@@ -11,8 +11,8 @@ enum TutorialEvent {
   templatePicked,
   blockMenuOpened,
   tableAdded,
-  tableMenuOpened,
-  sectionAdded,
+  itemSheetOpened,
+  itemSheetClosed,
 }
 
 /// Cómo se presenta un paso.
@@ -111,22 +111,23 @@ enum TutorialStep {
     advanceOn: TutorialEvent.tableAdded,
     fallback: 'addBlock',
   ),
-  addRowPlus(
+  addItem(
     layout: TutorialLayout.spotlight,
     icon: Icons.add_rounded,
-    title: 'Agrega contenido',
-    body: 'Toca el botón + de la tabla.',
-    advanceOn: TutorialEvent.tableMenuOpened,
-  ),
-  chooseSection(
-    layout: TutorialLayout.spotlight,
-    icon: Icons.view_agenda_outlined,
-    title: 'Elige «Sección»',
+    title: 'Agrega tu primer ítem',
     body:
-        'Una sección agrupa tus ítems. Por ejemplo: '
-        '«Pintura» o «Materiales».',
-    advanceOn: TutorialEvent.sectionAdded,
-    fallback: 'addRowPlus',
+        'Un ítem es un trabajo o material que cobras. '
+        'Toca el botón Agregar ítem.',
+    advanceOn: TutorialEvent.itemSheetOpened,
+  ),
+  fillItem(
+    layout: TutorialLayout.spotlight,
+    icon: Icons.edit_note_rounded,
+    title: 'Llena el ítem',
+    body:
+        'Escribe qué trabajo es, la cantidad y el precio. '
+        'Abajo verás el total. Al terminar toca Listo.',
+    advanceOn: TutorialEvent.itemSheetClosed,
   ),
   finish(
     layout: TutorialLayout.spotlight,
@@ -195,8 +196,8 @@ enum TutorialStep {
     client => OnboardingKeys.clientField,
     addBlock => OnboardingKeys.addBlock,
     chooseTable => OnboardingKeys.blockTable,
-    addRowPlus => OnboardingKeys.tablePlus,
-    chooseSection => OnboardingKeys.tableSection,
+    addItem => OnboardingKeys.addItem,
+    fillItem => OnboardingKeys.itemSheet,
     finish => OnboardingKeys.editorDone,
     _ => null,
   };

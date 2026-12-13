@@ -190,7 +190,9 @@ class _TutorialOverlayState extends ConsumerState<TutorialOverlay>
       step: step,
       ready: state.ready,
       compact: compact,
-      tight: media.viewInsets.bottom > 0 && (bottom - top) < 420,
+      tight:
+          media.viewInsets.bottom > 0 &&
+          ((bottom - top) < 420 || step == TutorialStep.fillItem),
       confirmExit: _confirmExit,
       pulse: _pulse,
       arrow: step.layout == TutorialLayout.spotlight && hole != null
