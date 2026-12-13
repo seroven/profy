@@ -11,6 +11,7 @@ import '../../../shared/widgets/app_toast.dart';
 import '../../onboarding/models/onboarding_phase.dart';
 import '../../onboarding/onboarding_keys.dart';
 import '../../onboarding/providers/onboarding_provider.dart';
+import '../../onboarding/tour_actions.dart';
 import '../../onboarding/widgets/onboarding_bootstrap.dart';
 import '../../onboarding/widgets/tour_showcase.dart';
 import '../../settings/providers/settings_providers.dart';
@@ -207,19 +208,31 @@ class _ProformaScreenState extends ConsumerState<ProformaScreen> {
                           showcaseKey: OnboardingKeys.newProforma,
                           title: 'Crear una proforma',
                           description:
-                              'Aquí empiezas un documento nuevo. '
-                              'Toca Siguiente y te mostramos las opciones.',
+                              'Toca Nueva proforma para empezar un documento. '
+                              'Te mostramos las opciones enseguida.',
+                          awaitAction: true,
                           child: AppButton(
                             label: 'Nueva proforma',
                             icon: Icons.add_rounded,
                             isLoading: _creating,
                             onPressed: _creating
                                 ? null
-                                : () => _create(
+                                : () {
+                                    final phase =
+                                        ref.read(onboardingProvider).phase;
+                                    if (phase == OnboardingPhase.list) {
+                                      // Avanza el paso → abre el selector.
+                                      TourActions.advanceIfShowing(
+                                        OnboardingKeys.newProforma,
+                                      );
+                                      return;
+                                    }
+                                    _create(
                                       fromTour: ref
                                           .read(onboardingProvider)
                                           .isGuidingCreate,
-                                    ),
+                                    );
+                                  },
                           ),
                         ),
                         const SizedBox(height: 16),

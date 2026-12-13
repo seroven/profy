@@ -15,6 +15,7 @@ import '../../../shared/widgets/app_toast.dart';
 import '../../onboarding/models/onboarding_phase.dart';
 import '../../onboarding/onboarding_keys.dart';
 import '../../onboarding/providers/onboarding_provider.dart';
+import '../../onboarding/tour_actions.dart';
 import '../../onboarding/widgets/onboarding_bootstrap.dart';
 import '../../onboarding/widgets/tour_showcase.dart';
 import '../../settings/models/app_currency.dart';
@@ -46,6 +47,15 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
 
   bool _editorReadyNotified = false;
   bool _seededTourTable = false;
+  bool _headerTourAdvanced = false;
+
+  void _onHeaderFieldChanged() {
+    _scheduleSave();
+    if (_headerTourAdvanced) return;
+    if (TourActions.advanceIfShowing(OnboardingKeys.editorHeader)) {
+      _headerTourAdvanced = true;
+    }
+  }
 
   final _clientController = TextEditingController();
   final _projectController = TextEditingController();
@@ -423,7 +433,7 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
                   label: 'Cliente',
                   textInputAction: TextInputAction.next,
                   enabled: _status == ProformaStatus.draft,
-                  onChanged: (_) => _scheduleSave(),
+                  onChanged: (_) => _onHeaderFieldChanged(),
                 ),
                 const SizedBox(height: 14),
                 AppTextField(
@@ -431,7 +441,7 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
                   label: 'Proyecto',
                   textInputAction: TextInputAction.next,
                   enabled: _status == ProformaStatus.draft,
-                  onChanged: (_) => _scheduleSave(),
+                  onChanged: (_) => _onHeaderFieldChanged(),
                 ),
                 const SizedBox(height: 14),
                 AppTextField(
@@ -440,7 +450,7 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.done,
                   enabled: _status == ProformaStatus.draft,
-                  onChanged: (_) => _scheduleSave(),
+                  onChanged: (_) => _onHeaderFieldChanged(),
                 ),
                 const SizedBox(height: 14),
                 InkWell(
@@ -491,8 +501,9 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
                   showcaseKey: OnboardingKeys.editorHeader,
                   title: 'Datos del cliente',
                   description:
-                      'Pon el nombre del cliente y del trabajo. '
-                      'No te preocupes: se va guardando solo mientras escribes.',
+                      'Escribe el nombre del cliente o del trabajo. '
+                      'Se guarda solo. Cuando escribas, pasamos al siguiente paso.',
+                  awaitAction: true,
                   child: headerCard,
                 )
               else
@@ -525,7 +536,8 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
                     title: 'Ya casi',
                     description:
                         'Cuando tu proforma esté lista, toca Guardar y terminar. '
-                        'Después podrás verla en PDF y compartirla. ¡Eso es todo!',
+                        'Después podrás verla en PDF. Toca Listo para cerrar la guía.',
+                    nextLabel: 'Listo',
                     child: AppButton(
                       label: 'Guardar y terminar',
                       icon: Icons.check_circle_outline_rounded,

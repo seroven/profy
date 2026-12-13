@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:showcaseview/showcaseview.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../shared/widgets/acrylic_surface.dart';
 import '../../../shared/widgets/app_loading_panel.dart';
 import '../../onboarding/onboarding_keys.dart';
-import '../../onboarding/providers/onboarding_provider.dart';
+import '../../onboarding/tour_actions.dart';
 import '../../onboarding/widgets/onboarding_bootstrap.dart';
 import '../../onboarding/widgets/tour_showcase.dart';
 import '../providers/template_providers.dart';
@@ -59,23 +58,24 @@ class _TemplatePickerDialogState extends ConsumerState<_TemplatePickerDialog> {
     }
   }
 
-  void _dismissTourOverlayIfNeeded() {
-    if (!widget.forTour) return;
-    try {
-      final showcase = ShowcaseView.get();
-      if (showcase.isShowcaseRunning) {
-        ref.read(onboardingProvider.notifier).armIgnoreDismiss();
-        showcase.dismiss();
-      }
-    } catch (_) {
-      // Showcase no registrado: seguir con la selección.
-    }
-  }
-
   void _popBlank() {
     if (!mounted) return;
-    _dismissTourOverlayIfNeeded();
+    if (widget.forTour) {
+      // Completar el paso del tour; onFinish confirma En blanco.
+      if (TourActions.advanceIfShowing(OnboardingKeys.templateBlank)) {
+        return;
+      }
+      TourActions.dismissQuietly(ref);
+    }
     Navigator.of(context).pop(const TemplatePickBlank());
+  }
+
+  void _popSelected(Template template) {
+    if (!mounted) return;
+    if (widget.forTour) {
+      TourActions.dismissQuietly(ref);
+    }
+    Navigator.of(context).pop(TemplatePickSelected(template));
   }
 
   @override
@@ -137,8 +137,9 @@ class _TemplatePickerDialogState extends ConsumerState<_TemplatePickerDialog> {
                     showcaseKey: OnboardingKeys.templateBlank,
                     title: '¿Cómo quieres empezar?',
                     description:
-                        'Puedes usar una plantilla ya armada, o empezar vacío. '
-                        'La primera vez es más fácil tocar Siguiente y empezar en blanco.',
+                        'Toca En blanco para empezar vacío, o elige una '
+                        'plantilla de la lista si ya tienes una.',
+                    awaitAction: true,
                     child: blankTile,
                   )
                 else
@@ -186,12 +187,7 @@ class _TemplatePickerDialogState extends ConsumerState<_TemplatePickerDialog> {
                               color: colorScheme.primary,
                             ),
                             title: Text(name),
-                            onTap: () {
-                              _dismissTourOverlayIfNeeded();
-                              Navigator.of(context).pop(
-                                TemplatePickSelected(template),
-                              );
-                            },
+                            onTap: () => _popSelected(template),
                           );
                         },
                       );

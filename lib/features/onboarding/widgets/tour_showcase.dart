@@ -10,6 +10,7 @@ class TourShowcase extends StatelessWidget {
     required this.child,
     this.tooltipPosition,
     this.nextLabel,
+    this.awaitAction = false,
     super.key,
   });
 
@@ -22,6 +23,9 @@ class TourShowcase extends StatelessWidget {
   /// Si se indica, reemplaza el texto del botón “Siguiente” en este paso.
   final String? nextLabel;
 
+  /// Si es true, no muestra Siguiente: el paso avanza al completar la acción.
+  final bool awaitAction;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -32,7 +36,7 @@ class TourShowcase extends StatelessWidget {
       description: description,
       tooltipPosition: tooltipPosition,
       // Deja usar el control resaltado (escribir, tocar botones).
-      // Solo se avanza con Omitir / Siguiente del tooltip.
+      // Solo se avanza con Omitir / Siguiente del tooltip, o con la acción.
       disableDefaultTargetGestures: true,
       disableBarrierInteraction: true,
       tooltipBackgroundColor: scheme.surfaceContainerHigh,
@@ -50,18 +54,17 @@ class TourShowcase extends StatelessWidget {
       ),
       overlayColor: Colors.black,
       overlayOpacity: 0.62,
-      tooltipActions: nextLabel == null
-          ? null
-          : [
-              const TooltipActionButton(
-                type: TooltipDefaultActionType.skip,
-                name: 'Omitir',
-              ),
-              TooltipActionButton(
-                type: TooltipDefaultActionType.next,
-                name: nextLabel,
-              ),
-            ],
+      tooltipActions: [
+        const TooltipActionButton(
+          type: TooltipDefaultActionType.skip,
+          name: 'Omitir',
+        ),
+        if (!awaitAction)
+          TooltipActionButton(
+            type: TooltipDefaultActionType.next,
+            name: nextLabel ?? 'Siguiente',
+          ),
+      ],
       child: child,
     );
   }

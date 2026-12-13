@@ -10,6 +10,7 @@ import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/app_toast.dart';
 import '../../onboarding/onboarding_keys.dart';
 import '../../onboarding/providers/onboarding_provider.dart';
+import '../../onboarding/tour_actions.dart';
 import '../../onboarding/widgets/onboarding_bootstrap.dart';
 import '../../onboarding/widgets/tour_showcase.dart';
 import '../providers/settings_providers.dart';
@@ -116,7 +117,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       ref.invalidate(userDetailProvider);
       if (!mounted) return;
       AppToast.success(context, 'Datos guardados');
-      if (ref.read(onboardingProvider).isAwaitingProfileSave) {
+      final onboarding = ref.read(onboardingProvider);
+      if (onboarding.isAwaitingProfileSave) {
+        // Cierra el tip si seguía visible y sigue el tour en Proformas.
+        TourActions.dismissQuietly(ref);
+        ref.read(onboardingProvider.notifier).beginAwaitingProfileSave();
         ref.read(onboardingProfileSavedTickProvider.notifier).bump();
       }
     } catch (_) {
@@ -179,6 +184,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   description:
                       'Escribe tu nombre, teléfono y lo demás. '
                       'Así saldrán en tus documentos. Tómate tu tiempo.',
+                  nextLabel: 'Continuar',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -236,8 +242,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   title: 'Cuando termines',
                   description:
                       'Llena los campos que puedas y toca Guardar. '
-                      'Después te enseñamos a crear tu primera proforma.',
-                  nextLabel: 'Entendido',
+                      'Eso te lleva al siguiente paso.',
+                  awaitAction: true,
                   child: AppButton(
                     label: 'Guardar',
                     isLoading: _saving,

@@ -10,6 +10,7 @@ import '../../../app/theme/app_motion.dart';
 import '../../../shared/widgets/acrylic_surface.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_confirm_dialog.dart';
+import '../../onboarding/tour_actions.dart';
 import '../../onboarding/widgets/tour_showcase.dart';
 import '../../settings/models/measure_unit.dart';
 import '../../settings/models/payment_method_type.dart';
@@ -289,12 +290,17 @@ class ProformaTableBuilder extends StatelessWidget {
               key: addBlockShowcaseKey,
               title: 'Armar el contenido',
               description:
-                  'Con este botón agregas partes a tu documento: '
-                  'tablas, textos, tu perfil o formas de pago.',
+                  'Toca Agregar bloque y elige Tabla (u otra opción). '
+                  'Así armas el contenido de tu documento.',
+              awaitAction: true,
               child: AppButton(
                 label: blocks.isEmpty ? 'Agregar bloque' : 'Agregar otro bloque',
                 icon: Icons.add_rounded,
-                onPressed: () => _openDocumentMenu(context, actions),
+                onPressed: () => _openDocumentMenu(
+                  context,
+                  actions,
+                  advanceTourKey: addBlockShowcaseKey,
+                ),
               ),
             ),
           ],
@@ -308,12 +314,14 @@ class ProformaTableBuilder extends StatelessWidget {
     required String title,
     required String description,
     required Widget child,
+    bool awaitAction = false,
   }) {
     if (key == null) return child;
     return TourShowcase(
       showcaseKey: key,
       title: title,
       description: description,
+      awaitAction: awaitAction,
       child: child,
     );
   }
@@ -353,8 +361,9 @@ class ProformaTableBuilder extends StatelessWidget {
 
   Future<void> _openDocumentMenu(
     BuildContext context,
-    List<_AddAction> actions,
-  ) async {
+    List<_AddAction> actions, {
+    GlobalKey? advanceTourKey,
+  }) async {
     final selected = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -374,7 +383,12 @@ class ProformaTableBuilder extends StatelessWidget {
         );
       },
     );
-    if (selected != null) _onDocumentAction(selected);
+    if (selected != null) {
+      _onDocumentAction(selected);
+      if (advanceTourKey != null) {
+        TourActions.advanceIfShowing(advanceTourKey);
+      }
+    }
   }
 }
 
@@ -1135,6 +1149,10 @@ class _TableBlock extends StatelessWidget {
       case 'discount':
         await _addDiscount(context);
     }
+    final tourKey = addInTableShowcaseKey;
+    if (tourKey != null) {
+      TourActions.advanceIfShowing(tourKey);
+    }
   }
 
   Widget _wrapAddInTableShowcase({required Widget child}) {
@@ -1144,8 +1162,9 @@ class _TableBlock extends StatelessWidget {
       showcaseKey: key,
       title: 'Llenar la tabla',
       description:
-          'Toca el + para agregar filas: secciones, productos o descuentos. '
+          'Toca el + y elige una opción (por ejemplo una sección). '
           'Así vas armando lo que cobrarás.',
+      awaitAction: true,
       child: child,
     );
   }
