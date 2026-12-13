@@ -489,10 +489,10 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
               if (tourActive)
                 TourShowcase(
                   showcaseKey: OnboardingKeys.editorHeader,
-                  title: 'Cabecera',
+                  title: 'Datos del cliente',
                   description:
-                      'Aquí defines cliente, proyecto, teléfono, fecha y moneda. '
-                      'Se guardan solos mientras editas.',
+                      'Pon el nombre del cliente y del trabajo. '
+                      'No te preocupes: se va guardando solo mientras escribes.',
                   child: headerCard,
                 )
               else
@@ -522,10 +522,10 @@ class _ProformaEditorScreenState extends ConsumerState<ProformaEditorScreen> {
                 if (tourActive)
                   TourShowcase(
                     showcaseKey: OnboardingKeys.editorDone,
-                    title: 'Listo',
+                    title: 'Ya casi',
                     description:
-                        'Cuando termines, usa “Guardar y terminar” y luego '
-                        'podrás exportar o compartir el PDF. ¡Ya sabes lo esencial!',
+                        'Cuando tu proforma esté lista, toca Guardar y terminar. '
+                        'Después podrás verla en PDF y compartirla. ¡Eso es todo!',
                     child: AppButton(
                       label: 'Guardar y terminar',
                       icon: Icons.check_circle_outline_rounded,

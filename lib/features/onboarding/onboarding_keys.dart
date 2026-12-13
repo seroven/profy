@@ -5,6 +5,7 @@ abstract final class OnboardingKeys {
   static final profileForm = GlobalKey();
   static final profileSave = GlobalKey();
   static final newProforma = GlobalKey();
+  static final templateBlank = GlobalKey();
   static final editorHeader = GlobalKey();
   static final addBlock = GlobalKey();
   static final addInTable = GlobalKey();

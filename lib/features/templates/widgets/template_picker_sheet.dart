@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:showcaseview/showcaseview.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../shared/widgets/acrylic_surface.dart';
 import '../../../shared/widgets/app_loading_panel.dart';
+import '../../onboarding/onboarding_keys.dart';
+import '../../onboarding/providers/onboarding_provider.dart';
+import '../../onboarding/widgets/onboarding_bootstrap.dart';
+import '../../onboarding/widgets/tour_showcase.dart';
 import '../providers/template_providers.dart';
 
 sealed class TemplatePickResult {
@@ -20,24 +25,84 @@ class TemplatePickSelected extends TemplatePickResult {
 }
 
 /// `null` = cancelado; [TemplatePickBlank] / [TemplatePickSelected] = confirmado.
-Future<TemplatePickResult?> showTemplatePickerSheet(BuildContext context) {
+Future<TemplatePickResult?> showTemplatePickerSheet(
+  BuildContext context, {
+  bool forTour = false,
+}) {
   return showDialog<TemplatePickResult>(
     context: context,
     useRootNavigator: true,
-    barrierDismissible: true,
-    builder: (context) => const _TemplatePickerDialog(),
+    barrierDismissible: !forTour,
+    builder: (context) => _TemplatePickerDialog(forTour: forTour),
   );
 }
 
-class _TemplatePickerDialog extends ConsumerWidget {
-  const _TemplatePickerDialog();
+class _TemplatePickerDialog extends ConsumerStatefulWidget {
+  const _TemplatePickerDialog({this.forTour = false});
+
+  final bool forTour;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_TemplatePickerDialog> createState() =>
+      _TemplatePickerDialogState();
+}
+
+class _TemplatePickerDialogState extends ConsumerState<_TemplatePickerDialog> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.forTour) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(onboardingTemplatePickerReadyTickProvider.notifier).bump();
+      });
+    }
+  }
+
+  void _dismissTourOverlayIfNeeded() {
+    if (!widget.forTour) return;
+    try {
+      final showcase = ShowcaseView.get();
+      if (showcase.isShowcaseRunning) {
+        ref.read(onboardingProvider.notifier).armIgnoreDismiss();
+        showcase.dismiss();
+      }
+    } catch (_) {
+      // Showcase no registrado: seguir con la selección.
+    }
+  }
+
+  void _popBlank() {
+    if (!mounted) return;
+    _dismissTourOverlayIfNeeded();
+    Navigator.of(context).pop(const TemplatePickBlank());
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final templatesAsync = ref.watch(templatesListProvider);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.62;
+
+    if (widget.forTour) {
+      ref.listen(onboardingSelectTourBlankTickProvider, (previous, next) {
+        if (next > (previous ?? 0)) {
+          _popBlank();
+        }
+      });
+    }
+
+    final blankTile = ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        Icons.note_add_outlined,
+        color: colorScheme.primary,
+      ),
+      title: const Text('En blanco'),
+      subtitle: const Text('Documento vacío'),
+      onTap: _popBlank,
+    );
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -67,18 +132,17 @@ class _TemplatePickerDialog extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    Icons.note_add_outlined,
-                    color: colorScheme.primary,
-                  ),
-                  title: const Text('En blanco'),
-                  subtitle: const Text('Documento vacío'),
-                  onTap: () => Navigator.of(context).pop(
-                    const TemplatePickBlank(),
-                  ),
-                ),
+                if (widget.forTour)
+                  TourShowcase(
+                    showcaseKey: OnboardingKeys.templateBlank,
+                    title: '¿Cómo quieres empezar?',
+                    description:
+                        'Puedes usar una plantilla ya armada, o empezar vacío. '
+                        'La primera vez es más fácil tocar Siguiente y empezar en blanco.',
+                    child: blankTile,
+                  )
+                else
+                  blankTile,
                 Divider(
                   height: 20,
                   color: colorScheme.outline.withValues(alpha: 0.25),
@@ -122,9 +186,12 @@ class _TemplatePickerDialog extends ConsumerWidget {
                               color: colorScheme.primary,
                             ),
                             title: Text(name),
-                            onTap: () => Navigator.of(context).pop(
-                              TemplatePickSelected(template),
-                            ),
+                            onTap: () {
+                              _dismissTourOverlayIfNeeded();
+                              Navigator.of(context).pop(
+                                TemplatePickSelected(template),
+                              );
+                            },
                           );
                         },
                       );
@@ -135,7 +202,9 @@ class _TemplatePickerDialog extends ConsumerWidget {
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: widget.forTour
+                        ? null
+                        : () => Navigator.of(context).pop(),
                     child: const Text('Cancelar'),
                   ),
                 ),

@@ -9,6 +9,8 @@ import '../../../shared/widgets/app_loading_panel.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/app_toast.dart';
 import '../../onboarding/onboarding_keys.dart';
+import '../../onboarding/providers/onboarding_provider.dart';
+import '../../onboarding/widgets/onboarding_bootstrap.dart';
 import '../../onboarding/widgets/tour_showcase.dart';
 import '../providers/settings_providers.dart';
 import '../widgets/settings_subpage_scaffold.dart';
@@ -112,7 +114,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             email: _emailController.text,
           );
       ref.invalidate(userDetailProvider);
-      if (mounted) AppToast.success(context, 'Datos guardados');
+      if (!mounted) return;
+      AppToast.success(context, 'Datos guardados');
+      if (ref.read(onboardingProvider).isAwaitingProfileSave) {
+        ref.read(onboardingProfileSavedTickProvider.notifier).bump();
+      }
     } catch (_) {
       if (mounted) {
         AppToast.error(context, 'No se pudieron guardar los datos');
@@ -169,10 +175,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 const SizedBox(height: 12),
                 TourShowcase(
                   showcaseKey: OnboardingKeys.profileForm,
-                  title: 'Tu perfil',
+                  title: 'Tus datos',
                   description:
-                      'Completa nombres, contacto y documentos. Se usan en '
-                      'tus proformas (bloque de perfil).',
+                      'Escribe tu nombre, teléfono y lo demás. '
+                      'Así saldrán en tus documentos. Tómate tu tiempo.',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -227,10 +233,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 const SizedBox(height: 24),
                 TourShowcase(
                   showcaseKey: OnboardingKeys.profileSave,
-                  title: 'Guardar',
+                  title: 'Cuando termines',
                   description:
-                      'Guarda cuando quieras. Luego te llevamos a crear tu '
-                      'primera proforma.',
+                      'Llena los campos que puedas y toca Guardar. '
+                      'Después te enseñamos a crear tu primera proforma.',
+                  nextLabel: 'Entendido',
                   child: AppButton(
                     label: 'Guardar',
                     isLoading: _saving,

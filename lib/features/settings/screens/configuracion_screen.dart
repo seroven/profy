@@ -347,8 +347,7 @@ class _ConfiguracionScreenState extends ConsumerState<ConfiguracionScreen> {
                             SettingsTile(
                               icon: Icons.school_outlined,
                               title: 'Ver tutorial',
-                              subtitle:
-                                  'Recorrido guiado: perfil y crear una proforma',
+                              subtitle: 'Te guía paso a paso para crear tu primera proforma',
                               onTap: () => ref
                                   .read(onboardingRestartRequestProvider.notifier)
                                   .bump(),

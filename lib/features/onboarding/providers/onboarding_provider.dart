@@ -32,7 +32,17 @@ class OnboardingState {
       phase == OnboardingPhase.waitingEditor ||
       phase == OnboardingPhase.editorIntro ||
       phase == OnboardingPhase.editorTable ||
+      phase == OnboardingPhase.creating ||
+      phase == OnboardingPhase.templatePicker;
+
+  bool get isGuidingCreate =>
+      phase == OnboardingPhase.list ||
+      phase == OnboardingPhase.templatePicker ||
       phase == OnboardingPhase.creating;
+
+  bool get isAwaitingProfileSave =>
+      phase == OnboardingPhase.awaitingProfileSave ||
+      phase == OnboardingPhase.profile;
 
   OnboardingState copyWith({
     OnboardingPhase? phase,
@@ -53,6 +63,16 @@ final onboardingProvider =
     NotifierProvider<OnboardingNotifier, OnboardingState>(OnboardingNotifier.new);
 
 class OnboardingNotifier extends Notifier<OnboardingState> {
+  bool _ignoreNextDismiss = false;
+
+  void armIgnoreDismiss() => _ignoreNextDismiss = true;
+
+  bool consumeIgnoreDismiss() {
+    final value = _ignoreNextDismiss;
+    _ignoreNextDismiss = false;
+    return value;
+  }
+
   @override
   OnboardingState build() {
     ref.listen(currentUserIdProvider, (previous, next) {
@@ -94,8 +114,17 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
     );
   }
 
+  /// Tips del perfil listos: el usuario rellena y guarda para continuar.
+  void beginAwaitingProfileSave() {
+    state = state.copyWith(phase: OnboardingPhase.awaitingProfileSave);
+  }
+
   void beginList() {
     state = state.copyWith(phase: OnboardingPhase.list);
+  }
+
+  void beginTemplatePicker() {
+    state = state.copyWith(phase: OnboardingPhase.templatePicker);
   }
 
   void beginCreating() {

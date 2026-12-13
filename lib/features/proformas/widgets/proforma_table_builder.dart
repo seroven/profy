@@ -287,10 +287,10 @@ class ProformaTableBuilder extends StatelessWidget {
             const SizedBox(height: 14),
             _maybeShowcase(
               key: addBlockShowcaseKey,
-              title: 'Agregar bloque',
+              title: 'Armar el contenido',
               description:
-                  'Añade tablas, textos, tu perfil o medios de pago. '
-                  'El cuerpo de la proforma se arma con estos bloques.',
+                  'Con este botón agregas partes a tu documento: '
+                  'tablas, textos, tu perfil o formas de pago.',
               child: AppButton(
                 label: blocks.isEmpty ? 'Agregar bloque' : 'Agregar otro bloque',
                 icon: Icons.add_rounded,
@@ -1142,10 +1142,10 @@ class _TableBlock extends StatelessWidget {
     if (key == null) return child;
     return TourShowcase(
       showcaseKey: key,
-      title: 'Agregar en la tabla',
+      title: 'Llenar la tabla',
       description:
-          'Desde aquí sumas secciones, ítems, sumas o descuentos. '
-          'Es lo principal para armar el cuerpo de la cotización.',
+          'Toca el + para agregar filas: secciones, productos o descuentos. '
+          'Así vas armando lo que cobrarás.',
       child: child,
     );
   }

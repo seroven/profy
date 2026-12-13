@@ -4,9 +4,7 @@ import 'package:showcaseview/showcaseview.dart';
 
 import '../../../app/router.dart';
 import '../../auth/providers/auth_provider.dart';
-import '../../proformas/providers/proforma_providers.dart';
 import '../../proformas/screens/proforma_screen.dart';
-import '../../settings/providers/settings_providers.dart';
 import '../../settings/screens/edit_profile_screen.dart';
 import '../models/onboarding_phase.dart';
 import '../onboarding_keys.dart';
@@ -32,6 +30,8 @@ class _OnboardingBootstrapState extends ConsumerState<OnboardingBootstrap> {
     _showcase = ShowcaseView.register(
       enableAutoScroll: true,
       skipIfTargetNotPresent: true,
+      // El área oscura no avanza el paso; solo Omitir / Siguiente.
+      disableBarrierInteraction: true,
       blurValue: 0,
       overlayOpacity: 0.62,
       globalTooltipActionConfig: const TooltipActionConfig(
@@ -63,6 +63,9 @@ class _OnboardingBootstrapState extends ConsumerState<OnboardingBootstrap> {
 
   Future<void> _onDismissed() async {
     if (_handlingPhase) return;
+    if (ref.read(onboardingProvider.notifier).consumeIgnoreDismiss()) {
+      return;
+    }
     await ref.read(onboardingProvider.notifier).completeTour();
   }
 
@@ -73,9 +76,15 @@ class _OnboardingBootstrapState extends ConsumerState<OnboardingBootstrap> {
       final phase = ref.read(onboardingProvider).phase;
       switch (phase) {
         case OnboardingPhase.profile:
-          await _goToListPhase();
+          // Deja al usuario llenar el perfil; al Guardar continúa el tour.
+          ref.read(onboardingProvider.notifier).beginAwaitingProfileSave();
         case OnboardingPhase.list:
-          await _createDraftAndOpenEditor();
+          // Abre el selector real (blanco / plantilla) como siguiente paso.
+          ref.read(onboardingProvider.notifier).beginTemplatePicker();
+          ref.read(onboardingOpenTemplatePickerTickProvider.notifier).bump();
+        case OnboardingPhase.templatePicker:
+          // Confirma "En blanco" en el diálogo del tour.
+          ref.read(onboardingSelectTourBlankTickProvider.notifier).bump();
         case OnboardingPhase.editorIntro:
           ref
               .read(onboardingProvider.notifier)
@@ -100,6 +109,7 @@ class _OnboardingBootstrapState extends ConsumerState<OnboardingBootstrap> {
         case OnboardingPhase.editorTable:
           await ref.read(onboardingProvider.notifier).completeTour();
         case OnboardingPhase.idle:
+        case OnboardingPhase.awaitingProfileSave:
         case OnboardingPhase.creating:
         case OnboardingPhase.waitingEditor:
           break;
@@ -133,29 +143,27 @@ class _OnboardingBootstrapState extends ConsumerState<OnboardingBootstrap> {
     );
   }
 
-  Future<void> _createDraftAndOpenEditor() async {
-    final notifier = ref.read(onboardingProvider.notifier);
-    notifier.beginCreating();
+  void _tryStartTemplateBlankShowcase() {
+    final phase = ref.read(onboardingProvider).phase;
+    if (phase != OnboardingPhase.templatePicker) return;
+    final showcase = _showcase;
+    if (showcase == null || showcase.isShowcaseRunning) return;
 
-    final userId = ref.read(currentUserIdProvider);
-    if (userId == null) {
-      await notifier.completeTour();
-      return;
-    }
-
-    try {
-      final currency = ref.read(proformaDefaultCurrencyProvider);
-      final created = await ref.read(proformaServiceProvider).createDraft(
-            userId: userId,
-            currency: currency,
-          );
-      ref.invalidate(proformasListProvider);
-      notifier.beginWaitingEditor();
-      final router = ref.read(routerProvider);
-      router.go('${ProformaScreen.routePath}/${created.id}');
-    } catch (_) {
-      await notifier.completeTour();
-    }
+    Future<void>(() async {
+      for (var i = 0; i < 30; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        if (!mounted) return;
+        if (showcase.isTargetRendered(OnboardingKeys.templateBlank)) break;
+      }
+      if (!mounted) return;
+      if (ref.read(onboardingProvider).phase != OnboardingPhase.templatePicker) {
+        return;
+      }
+      _startKeys(
+        [OnboardingKeys.templateBlank],
+        delay: const Duration(milliseconds: 120),
+      );
+    });
   }
 
   Future<void> _startFromProfile() async {
@@ -285,6 +293,29 @@ class _OnboardingBootstrapState extends ConsumerState<OnboardingBootstrap> {
       }
     });
 
+    // El diálogo de plantillas ya montó el target "En blanco".
+    ref.listen(onboardingTemplatePickerReadyTickProvider, (previous, next) {
+      if (next > (previous ?? 0)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _tryStartTemplateBlankShowcase();
+        });
+      }
+    });
+
+    // Tras Guardar en perfil, seguimos a Proformas.
+    ref.listen(onboardingProfileSavedTickProvider, (previous, next) {
+      if (next > (previous ?? 0)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          final phase = ref.read(onboardingProvider).phase;
+          if (phase != OnboardingPhase.awaitingProfileSave &&
+              phase != OnboardingPhase.profile) {
+            return;
+          }
+          await _goToListPhase();
+        });
+      }
+    });
+
     return const SizedBox.shrink();
   }
 }
@@ -295,6 +326,22 @@ final onboardingRestartRequestProvider =
 
 /// Incrementar cuando el editor tiene el documento listo para showcase.
 final onboardingEditorReadyTickProvider =
+    NotifierProvider<OnboardingTickNotifier, int>(OnboardingTickNotifier.new);
+
+/// Pedir a Proformas que abra el selector (paso del tour).
+final onboardingOpenTemplatePickerTickProvider =
+    NotifierProvider<OnboardingTickNotifier, int>(OnboardingTickNotifier.new);
+
+/// El diálogo de plantillas ya pintó los targets del tour.
+final onboardingTemplatePickerReadyTickProvider =
+    NotifierProvider<OnboardingTickNotifier, int>(OnboardingTickNotifier.new);
+
+/// Confirmar "En blanco" desde el paso del tour.
+final onboardingSelectTourBlankTickProvider =
+    NotifierProvider<OnboardingTickNotifier, int>(OnboardingTickNotifier.new);
+
+/// El usuario guardó el perfil durante el tour.
+final onboardingProfileSavedTickProvider =
     NotifierProvider<OnboardingTickNotifier, int>(OnboardingTickNotifier.new);
 
 class OnboardingTickNotifier extends Notifier<int> {

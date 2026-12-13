@@ -8,7 +8,10 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_confirm_dialog.dart';
 import '../../../shared/widgets/app_loading_panel.dart';
 import '../../../shared/widgets/app_toast.dart';
+import '../../onboarding/models/onboarding_phase.dart';
 import '../../onboarding/onboarding_keys.dart';
+import '../../onboarding/providers/onboarding_provider.dart';
+import '../../onboarding/widgets/onboarding_bootstrap.dart';
 import '../../onboarding/widgets/tour_showcase.dart';
 import '../../settings/providers/settings_providers.dart';
 import '../../templates/providers/template_providers.dart';
@@ -32,15 +35,33 @@ class _ProformaScreenState extends ConsumerState<ProformaScreen> {
   bool _creating = false;
   bool _deleting = false;
 
-  Future<void> _create() async {
+  Future<void> _create({bool fromTour = false}) async {
     if (_creating || _deleting) return;
     final userId = ref.read(currentUserIdProvider);
     if (userId == null) return;
 
-    final pick = await showTemplatePickerSheet(context);
-    if (pick == null || !mounted) return;
+    final onboarding = ref.read(onboardingProvider);
+    final guiding = fromTour || onboarding.isGuidingCreate;
+    if (guiding && onboarding.phase == OnboardingPhase.list) {
+      ref.read(onboardingProvider.notifier).beginTemplatePicker();
+    }
+
+    final pick = await showTemplatePickerSheet(
+      context,
+      forTour: guiding,
+    );
+    if (!mounted) return;
+    if (pick == null) {
+      if (guiding) {
+        await ref.read(onboardingProvider.notifier).completeTour();
+      }
+      return;
+    }
 
     setState(() => _creating = true);
+    if (guiding) {
+      ref.read(onboardingProvider.notifier).beginCreating();
+    }
     try {
       final currency = ref.read(proformaDefaultCurrencyProvider);
       final document = switch (pick) {
@@ -56,8 +77,16 @@ class _ProformaScreenState extends ConsumerState<ProformaScreen> {
           );
       ref.invalidate(proformasListProvider);
       if (!mounted) return;
-      context.push('${ProformaScreen.routePath}/${created.id}');
+      if (guiding) {
+        ref.read(onboardingProvider.notifier).beginWaitingEditor();
+        context.go('${ProformaScreen.routePath}/${created.id}');
+      } else {
+        context.push('${ProformaScreen.routePath}/${created.id}');
+      }
     } catch (_) {
+      if (guiding) {
+        await ref.read(onboardingProvider.notifier).completeTour();
+      }
       if (mounted) {
         AppToast.error(context, 'No se pudo crear la proforma');
       }
@@ -96,6 +125,15 @@ class _ProformaScreenState extends ConsumerState<ProformaScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(onboardingOpenTemplatePickerTickProvider, (previous, next) {
+      if (next > (previous ?? 0)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _create(fromTour: true);
+        });
+      }
+    });
+
     final listAsync = ref.watch(proformasListProvider);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -167,16 +205,21 @@ class _ProformaScreenState extends ConsumerState<ProformaScreen> {
                       children: [
                         TourShowcase(
                           showcaseKey: OnboardingKeys.newProforma,
-                          title: 'Nueva proforma',
+                          title: 'Crear una proforma',
                           description:
-                              'Aquí creas una proforma. Puedes partir en blanco '
-                              'o desde una plantilla; en este recorrido creamos '
-                              'una en blanco para mostrarte el editor.',
+                              'Aquí empiezas un documento nuevo. '
+                              'Toca Siguiente y te mostramos las opciones.',
                           child: AppButton(
                             label: 'Nueva proforma',
                             icon: Icons.add_rounded,
                             isLoading: _creating,
-                            onPressed: _creating ? null : _create,
+                            onPressed: _creating
+                                ? null
+                                : () => _create(
+                                      fromTour: ref
+                                          .read(onboardingProvider)
+                                          .isGuidingCreate,
+                                    ),
                           ),
                         ),
                         const SizedBox(height: 16),
