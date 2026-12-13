@@ -15,6 +15,7 @@ enum TutorialEvent {
   itemSheetClosed,
   renameOpened,
   renameClosed,
+  menuOpened,
 }
 
 /// Cómo se presenta un paso.
@@ -118,8 +119,8 @@ enum TutorialStep {
     icon: Icons.edit_outlined,
     title: 'Ponle nombre a la tabla',
     body:
-        'Toca el lápiz para cambiar el nombre. Las secciones también '
-        'tienen su lápiz.',
+        'Toca el nombre subrayado para cambiarlo. Las secciones '
+        'funcionan igual.',
     advanceOn: TutorialEvent.renameOpened,
   ),
   renameFill(
@@ -146,6 +147,25 @@ enum TutorialStep {
         'Escribe qué trabajo es, la cantidad y el precio. '
         'Abajo verás el total. Al terminar toca Listo.',
     advanceOn: TutorialEvent.itemSheetClosed,
+  ),
+  sectionMenu(
+    layout: TutorialLayout.spotlight,
+    icon: Icons.more_horiz_rounded,
+    title: 'Más opciones',
+    body:
+        'Cada tabla y sección tiene un botón con tres puntos. '
+        'Tócalo en la sección.',
+    advanceOn: TutorialEvent.menuOpened,
+  ),
+  menuInfo(
+    layout: TutorialLayout.spotlight,
+    icon: Icons.tune_rounded,
+    title: 'Todo está aquí',
+    body:
+        'Desde aquí cambias el nombre, agregas sumas o descuentos y '
+        'eliminas. Para renombrar también puedes tocar el nombre.',
+    primaryLabel: 'Entendido',
+    fallback: 'sectionMenu',
   ),
   moreBlocks(
     layout: TutorialLayout.spotlight,
@@ -238,6 +258,8 @@ enum TutorialStep {
     addItem => OnboardingKeys.firstTable,
     moreBlocks => OnboardingKeys.addBlock,
     blockTypes => OnboardingKeys.blockSheet,
+    sectionMenu => OnboardingKeys.sectionMenu,
+    menuInfo => OnboardingKeys.menuSheet,
     fillItem => OnboardingKeys.itemSheet,
     finish => OnboardingKeys.editorDone,
     _ => null,

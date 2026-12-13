@@ -269,16 +269,20 @@ class ProformaTableBuilder extends StatelessWidget {
               },
               itemBuilder: (context, index) {
                 final block = blocks[index];
-                final reorderHandle = ReorderableDragStartListener(
-                  index: index,
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Icon(
-                      Icons.drag_handle_rounded,
-                      color: colorScheme.onSurface.withValues(alpha: 0.45),
-                    ),
-                  ),
-                );
+                final Widget reorderHandle = blocks.length < 2
+                    ? const SizedBox.shrink()
+                    : ReorderableDragStartListener(
+                        index: index,
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Icon(
+                            Icons.drag_handle_rounded,
+                            color: colorScheme.onSurface.withValues(
+                              alpha: 0.45,
+                            ),
+                          ),
+                        ),
+                      );
                 return Padding(
                   key: ValueKey(block.id),
                   padding: EdgeInsets.only(
@@ -314,6 +318,7 @@ class ProformaTableBuilder extends StatelessWidget {
         renameKey: block.id == _firstTableId
             ? OnboardingKeys.tableRename
             : null,
+        menuKey: block.id == _firstTableId ? OnboardingKeys.sectionMenu : null,
       ),
       final ProformaTextBlock text => _TextBlockEditor(
         block: text,
@@ -1029,6 +1034,7 @@ class _TableBlock extends StatelessWidget {
     required this.reorderHandle,
     this.tableKey,
     this.renameKey,
+    this.menuKey,
   });
 
   final ProformaTableBlock table;
@@ -1042,6 +1048,9 @@ class _TableBlock extends StatelessWidget {
 
   /// Key del tutorial para el lápiz que renombra la primera tabla.
   final GlobalKey? renameKey;
+
+  /// Key del tutorial para el menú ⋯ de la primera sección.
+  final GlobalKey? menuKey;
 
   Future<void> _rename(BuildContext context) async {
     final name = await _askName(
@@ -1146,19 +1155,33 @@ class _TableBlock extends StatelessWidget {
 
   Future<void> _onAction(BuildContext context, String id) async {
     switch (id) {
+      case 'rename':
+        await _rename(context);
       case 'section':
         _addSection();
       case 'sum':
         _addSum();
       case 'discount':
         await _addDiscount(context);
+      case 'delete':
+        await _confirmDelete(
+          context,
+          title: 'Eliminar tabla',
+          description:
+              'Se eliminará la tabla y todo su contenido (secciones, ítems, sumas y descuentos).',
+          onConfirm: onRemove,
+        );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final title = table.name.trim().isEmpty ? 'Sin nombre' : table.name.trim();
-    final actions = _actions();
+    final actions = [
+      _renameAction,
+      ..._actions(),
+      _deleteAction('Eliminar tabla'),
+    ];
 
     return AcrylicSurface(
       key: tableKey,
@@ -1178,18 +1201,11 @@ class _TableBlock extends StatelessWidget {
             onRename: () => _rename(context),
             renameKey: renameKey,
             trailing: [
+              reorderHandle,
               _AddMenuButton(
-                tooltip: 'Agregar en tabla',
+                tooltip: 'Más opciones de la tabla',
                 items: actions,
                 onSelected: (id) => _onAction(context, id),
-              ),
-              reorderHandle,
-              _DocDeleteButton(
-                tooltip: 'Eliminar tabla',
-                title: 'Eliminar tabla',
-                description:
-                    'Se eliminará la tabla y todo su contenido (secciones, ítems, sumas y descuentos).',
-                onConfirm: onRemove,
               ),
             ],
           );
@@ -1201,6 +1217,9 @@ class _TableBlock extends StatelessWidget {
             children: [
               for (final section in table.sections) ...[
                 _SectionBlock(
+                  menuKey: section.id == table.sections.first.id
+                      ? menuKey
+                      : null,
                   section: section,
                   defaultUnit: defaultUnit,
                   onChanged: _updateSection,
@@ -1231,11 +1250,15 @@ class _TableBlock extends StatelessWidget {
 
 class _SectionBlock extends StatelessWidget {
   const _SectionBlock({
+    this.menuKey,
     required this.section,
     required this.defaultUnit,
     required this.onChanged,
     required this.onRemove,
   });
+
+  /// Key del tutorial para el menú ⋯ de la sección.
+  final GlobalKey? menuKey;
 
   final ProformaSection section;
   final MeasureUnit defaultUnit;
@@ -1384,6 +1407,15 @@ class _SectionBlock extends StatelessWidget {
 
   Future<void> _onAction(BuildContext context, String id) async {
     switch (id) {
+      case 'rename':
+        await _rename(context);
+      case 'delete':
+        await _confirmDelete(
+          context,
+          title: 'Eliminar sección',
+          description: 'Se eliminará la sección y todo su contenido interno.',
+          onConfirm: onRemove,
+        );
       case 'item':
         _addItem();
       case 'subsection':
@@ -1402,7 +1434,11 @@ class _SectionBlock extends StatelessWidget {
     final title = section.description.trim().isEmpty
         ? 'Sin título'
         : section.description.trim();
-    final actions = _actions();
+    final actions = [
+      _renameAction,
+      ..._actions(),
+      _deleteAction('Eliminar sección'),
+    ];
     final colorScheme = Theme.of(context).colorScheme;
 
     return _RenameOnCreate(
@@ -1426,19 +1462,12 @@ class _SectionBlock extends StatelessWidget {
               onToggle: toggle,
               onRename: () => _rename(context),
               trailing: [
-                if (actions.isNotEmpty)
-                  _AddMenuButton(
-                    tooltip: 'Agregar en sección',
-                    items: actions,
-                    onSelected: (id) => _onAction(context, id),
-                  ),
-                _DocDeleteButton(
-                  tooltip: 'Eliminar sección',
-                  title: 'Eliminar sección',
-                  description:
-                      'Se eliminará la sección y todo su contenido interno.',
-                  onConfirm: onRemove,
-                  icon: Icons.close_rounded,
+                _AddMenuButton(
+                  buttonKey: menuKey,
+                  sheetKey: menuKey == null ? null : OnboardingKeys.menuSheet,
+                  tooltip: 'Más opciones de la sección',
+                  items: actions,
+                  onSelected: (id) => _onAction(context, id),
                 ),
               ],
             );
@@ -1603,6 +1632,16 @@ class _SubsectionBlock extends StatelessWidget {
 
   Future<void> _onAction(BuildContext context, String id) async {
     switch (id) {
+      case 'rename':
+        await _rename(context);
+      case 'delete':
+        await _confirmDelete(
+          context,
+          title: 'Eliminar subsección',
+          description:
+              'Se eliminará la subsección y sus ítems, sumas o descuentos.',
+          onConfirm: onRemove,
+        );
       case 'item':
         _addItem();
       case 'sum':
@@ -1617,7 +1656,11 @@ class _SubsectionBlock extends StatelessWidget {
     final title = subsection.description.trim().isEmpty
         ? 'Sin título'
         : subsection.description.trim();
-    final actions = _actions();
+    final actions = [
+      _renameAction,
+      ..._actions(),
+      _deleteAction('Eliminar subsección'),
+    ];
     final colorScheme = Theme.of(context).colorScheme;
 
     return _RenameOnCreate(
@@ -1647,17 +1690,9 @@ class _SubsectionBlock extends StatelessWidget {
               onToggle: toggle,
               trailing: [
                 _AddMenuButton(
-                  tooltip: 'Agregar en subsección',
+                  tooltip: 'Más opciones de la subsección',
                   items: actions,
                   onSelected: (id) => _onAction(context, id),
-                ),
-                _DocDeleteButton(
-                  tooltip: 'Eliminar subsección',
-                  title: 'Eliminar subsección',
-                  description:
-                      'Se eliminará la subsección y sus ítems, sumas o descuentos.',
-                  onConfirm: onRemove,
-                  icon: Icons.close_rounded,
                 ),
               ],
             );
@@ -1778,11 +1813,17 @@ class _AddTextButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      icon: const Icon(Icons.add_rounded),
-      label: Text(label),
-      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        onPressed: onPressed,
+        icon: const Icon(Icons.add_rounded, size: 20),
+        label: Text(label),
+        style: TextButton.styleFrom(
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+        ),
+      ),
     );
   }
 }
@@ -2439,57 +2480,40 @@ class _BlockHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final canRename = onRename != null && !_DocEditScope.readOnlyOf(context);
+    final baseStyle =
+        titleStyle ??
+        theme.textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: titleColor,
+        );
 
     return Row(
       children: [
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          onPressed: onToggle,
-          icon: AnimatedRotation(
-            turns: expanded ? 0.5 : 0,
-            duration: AppMotion.fast,
-            child: const Icon(Icons.expand_more_rounded),
-          ),
-        ),
+        const SizedBox(width: 8),
         if (chip != null) ...[chip!, const SizedBox(width: 8)],
         Expanded(
-          child: Row(
-            children: [
-              Flexible(
-                child: GestureDetector(
-                  onTap: onToggle,
-                  behavior: HitTestBehavior.opaque,
-                  child: Text(
-                    title,
-                    maxLines: titleMaxLines,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        titleStyle ??
-                        theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: titleColor,
-                        ),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: InkWell(
+              key: renameKey,
+              borderRadius: BorderRadius.circular(8),
+              onTap: canRename ? onRename : onToggle,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Text(
+                  title,
+                  maxLines: titleMaxLines,
+                  overflow: TextOverflow.ellipsis,
+                  style: baseStyle?.copyWith(
+                    decoration: canRename ? TextDecoration.underline : null,
+                    decorationStyle: TextDecorationStyle.dotted,
+                    decorationColor: (titleColor ?? theme.colorScheme.onSurface)
+                        .withValues(alpha: 0.5),
                   ),
                 ),
               ),
-              if (onRename != null && !_DocEditScope.readOnlyOf(context))
-                IconButton(
-                  key: renameKey,
-                  tooltip: 'Cambiar nombre',
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.all(6),
-                  constraints: const BoxConstraints(
-                    minWidth: 34,
-                    minHeight: 34,
-                  ),
-                  onPressed: onRename,
-                  icon: Icon(
-                    Icons.edit_outlined,
-                    size: 18,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
         if (amount != null) ...[
@@ -2545,17 +2569,34 @@ class _CollapseHostState extends State<_CollapseHost> {
   }
 }
 
+const _renameAction = _AddAction(
+  id: 'rename',
+  label: 'Cambiar nombre',
+  icon: Icons.edit_outlined,
+);
+
+_AddAction _deleteAction(String label) => _AddAction(
+  id: 'delete',
+  label: label,
+  icon: Icons.delete_outline_rounded,
+  destructive: true,
+);
+
 class _AddAction {
   const _AddAction({
     required this.id,
     required this.label,
     required this.icon,
     this.tutorialKey,
+    this.destructive = false,
   });
 
   final String id;
   final String label;
   final IconData icon;
+
+  /// Se pinta con el color de error (eliminar).
+  final bool destructive;
 
   /// Key del tutorial para resaltar esta opción dentro del menú.
   final GlobalKey? tutorialKey;
@@ -2566,31 +2607,69 @@ class _AddMenuButton extends StatelessWidget {
     required this.items,
     required this.onSelected,
     required this.tooltip,
+    this.buttonKey,
+    this.sheetKey,
   });
 
   final List<_AddAction> items;
   final ValueChanged<String> onSelected;
   final String tooltip;
+  final GlobalKey? buttonKey;
+
+  /// Si existe, es el menú del tutorial: se notifica al abrirlo y se cierra
+  /// solo al salir del paso informativo.
+  final GlobalKey? sheetKey;
 
   Future<void> _open(BuildContext context) async {
     if (items.isEmpty) return;
+    if (sheetKey != null) {
+      TutorialEvents.notify(context, TutorialEvent.menuOpened);
+    }
     final selected = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (sheetContext) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final action in items)
-                ListTile(
-                  key: action.tutorialKey,
-                  leading: Icon(action.icon),
-                  title: Text(action.label),
-                  onTap: () => Navigator.of(sheetContext).pop(action.id),
-                ),
-            ],
-          ),
+        return Consumer(
+          builder: (context, ref, _) {
+            if (sheetKey != null) {
+              ref.listen<TutorialStep?>(
+                tutorialProvider.select((s) => s.step),
+                (previous, next) {
+                  if (previous == TutorialStep.menuInfo &&
+                      next != TutorialStep.menuInfo) {
+                    Navigator.of(sheetContext).pop();
+                  }
+                },
+              );
+            }
+            return SafeArea(
+              child: Column(
+                key: sheetKey,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final action in items)
+                    ListTile(
+                      key: action.tutorialKey,
+                      leading: Icon(
+                        action.icon,
+                        color: action.destructive
+                            ? Theme.of(sheetContext).colorScheme.error
+                            : null,
+                      ),
+                      title: Text(
+                        action.label,
+                        style: action.destructive
+                            ? TextStyle(
+                                color: Theme.of(sheetContext).colorScheme.error,
+                              )
+                            : null,
+                      ),
+                      onTap: () => Navigator.of(sheetContext).pop(action.id),
+                    ),
+                ],
+              ),
+            );
+          },
         );
       },
     );
@@ -2601,9 +2680,10 @@ class _AddMenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (_DocEditScope.readOnlyOf(context)) return const SizedBox.shrink();
     return IconButton(
+      key: buttonKey,
       tooltip: tooltip,
       onPressed: items.isEmpty ? null : () => _open(context),
-      icon: const Icon(Icons.add_rounded),
+      icon: const Icon(Icons.more_horiz_rounded),
     );
   }
 }
